@@ -1,0 +1,1590 @@
+'use strict';
+
+(function () {
+  const KM_TO_MI = 0.6213711922;
+  const STORAGE_KEYS = {
+    session: 'lucid_gravity_session_v1',
+    prefs: 'lucid_gravity_prefs_v1',
+    snapshots: 'lucid_gravity_snapshots_v1',
+    favTrips: 'lucid_gravity_fav_trips_v1',
+  };
+
+  const state = {
+    demo: false,
+    region: 'us',
+    session: null, // { idToken, refreshToken, expiryTimeSec }
+    userProfile: null,
+    vehicles: [],
+    selectedVehicleIndex: 0,
+    extras: null,
+    rawRedacted: null,
+    vinRevealed: false,
+    targetTempC: 21, // ~70 F
+    autoRefreshTimer: null,
+    prefs: {
+      unit: 'mi', // 'mi' | 'km'
+      autoRefresh: false,
+      autoWake: true,
+      customApiUrl: '',
+    },
+  };
+
+  const DEMO_VEHICLE = {
+    vehicleId: 'demo-gravity-gt',
+    accessLevel: 'PRIMARY_OWNER',
+    config: {
+      vin: '50EAG1GA7SA000412',
+      model: 'GRAVITY',
+      variant: 'GRAND_TOURING',
+      nickname: 'Gravity GT',
+      paintColor: 'ABYSS_BLACK',
+      interior: 'TAHOE',
+      wheels: 'ORION',
+      look: 'STEALTH',
+      roof: 'GLASS_CANOPY',
+      rearSeatConfig: 'REAR_SEAT_CONFIG_7_SEAT',
+      batteryType: 'BATTERY_TYPE_22',
+      edition: 'EDITION_STANDARD',
+      frunkStrut: 'POWER_STRUT',
+      emaId: 'USLCDDEMO0001',
+      countryCode: 'US',
+    },
+    range: {
+      estimatedRangeKm: 492.4,
+      estimatedRangeMi: 306.0,
+      epaRangeKm: 550.4,
+      epaRangeMi: 342.0,
+      unavailableRangeKm: 4.8,
+      unavailableRangeMi: 3.0,
+      fullEstimatedRangeMi: 392,
+      fullEpaRangeMi: 438,
+      impliedMiPerKwh: 3.29,
+      rangeProjectionRaw: {
+        estimatedRange: 492.4,
+        estimatedRangeMin: 461.0,
+        estimatedRangeMax: 528.2,
+      },
+      rangeProjectionExtras: {
+        estimatedRange: 492.4,
+        estimatedRangeMin: 461.0,
+        estimatedRangeMax: 528.2,
+      },
+    },
+    battery: {
+      chargePercent: 78.0,
+      kwhr: 93.1,
+      capacityKwhr: 119.4,
+      healthLevel: 99.6,
+      healthWarning: 'WARNING_OFF',
+      lowChargeWarning: 'WARNING_OFF',
+      criticalChargeWarning: 'WARNING_OFF',
+      unavailableChargePercent: 0.8,
+      preconditioningStatus: 'BATTERY_PRECON_OFF',
+      preconditioningTimeRemaining: null,
+      cellType: 'BATTERY_CELL_TYPE_PANA_2170M',
+      packType: 'BATTERY_PACK_TYPE_UNKNOWN',
+      maxCellTemp: { c: 22.5, f: 72.5 },
+      minCellTemp: { c: 20.8, f: 69.4 },
+      bmuVersion: '3.4.12',
+    },
+    charging: {
+      state: 'NOT_CONNECTED',
+      energyType: 'AC',
+      sessionMi: 0,
+      sessionKwh: 0,
+      minutesRemaining: null,
+      limitPercent: 80,
+      cableLock: 'UNLOCKED',
+      rateKw: 0,
+      rateMph: 0,
+      portPowerKw: 0,
+      scheduledState: 'SCHEDULED_CHARGE_OFF',
+      activeAcCurrentLimit: 48,
+      energyAcCurrentLimit: 48,
+      requestedAcCurrentLimit: 48,
+      eaPncStatus: 'EA_PNC_STATUS_ENABLE',
+    },
+    cabin: {
+      interiorTemp: { c: 20.6, f: 69.1 },
+      exteriorTemp: { c: 13.3, f: 55.9 },
+      exteriorTempGlitch: false,
+    },
+    hvac: {
+      power: 'HVAC_OFF',
+      defrost: 'DEFROST_OFF',
+      preconditionStatus: 'HVAC_PRECONDITION_STATUS_NOT_ACTIVE_PRECONDITION',
+      keepClimateStatus: 'KEEP_CLIMATE_STATUS_INACTIVE',
+      maxAcStatus: 'MAX_AC_STATE_OFF',
+      steeringHeater: 'STEERING_HEATER_STATUS_OFF',
+      steeringHeaterLevel: 'STEERING_WHEEL_HEATER_LEVEL_OFF',
+      creatureComfort: 'CREATURE_COMFORT_MODE_OFF',
+      seats: {
+        driverHeatBack: 'SEAT_CLIMATE_MODE_OFF',
+        driverVentBack: 'SEAT_CLIMATE_MODE_OFF',
+        passengerHeatBack: 'SEAT_CLIMATE_MODE_OFF',
+        passengerVentBack: 'SEAT_CLIMATE_MODE_OFF',
+        rearLeftHeat: 'SEAT_CLIMATE_MODE_OFF',
+        rearCenterHeat: 'SEAT_CLIMATE_MODE_OFF',
+        rearRightHeat: 'SEAT_CLIMATE_MODE_OFF',
+      },
+    },
+    body: {
+      doorLocks: 'LOCKED',
+      frontCargo: 'CLOSED',
+      rearCargo: 'CLOSED',
+      frontLeftDoor: 'CLOSED',
+      frontRightDoor: 'CLOSED',
+      rearLeftDoor: 'CLOSED',
+      rearRightDoor: 'CLOSED',
+      chargePort: 'CLOSED',
+      walkawayLock: 'WALKAWAY_ACTIVE',
+      keyfobBattery: 'KEYFOB_BATTERY_STATUS_SUFFICIENT',
+      allWindows: 'ALL_WINDOW_POSITION_CLOSED',
+      windows: {},
+      mirrorFold: 'MIRROR_FOLD_STATE_FOLDED_IN',
+      rideHeight: 'RIDE_HEIGHT_STATUS_STANDARD',
+      airSuspensionLevel: 'AIR_SUSPENSION_LEVEL_STATUS_IDLE',
+    },
+    chassis: {
+      odometerKm: 5218.6,
+      odometerMi: 3242.7,
+      softwareVersion: '3.2.14',
+      headlights: 'LIGHTS_OFF',
+      tires: {
+        fl: { pressure: { bar: 2.9, psi: 42.1 }, hardWarn: 'WARNING_OFF', softWarn: 'WARNING_OFF' },
+        fr: { pressure: { bar: 2.9, psi: 42.0 }, hardWarn: 'WARNING_OFF', softWarn: 'WARNING_OFF' },
+        rl: { pressure: { bar: 3.1, psi: 44.9 }, hardWarn: 'WARNING_OFF', softWarn: 'WARNING_OFF' },
+        rr: { pressure: { bar: 3.1, psi: 45.0 }, hardWarn: 'WARNING_OFF', softWarn: 'WARNING_OFF' },
+      },
+    },
+    gps: {
+      latitude: 37.5485,
+      longitude: -122.0586,
+      elevationM: 18,
+      heading: 214.5,
+      positionTime: Math.floor(Date.now() / 1000) - 90,
+    },
+    sentry: {
+      enablement: 'SENTRY_STATE_ENABLED',
+      threatLevel: 'SENTRY_THREAT_NO_THREAT',
+      usbDriveStatus: 'SENTRY_USB_DRIVE_CONNECTED',
+      enhancedDeterrence: 'ENHANCED_DETERRENCE_ENABLED',
+      rangeCostPerDay: 9,
+      remoteAlarm: 'SENTRY_REMOTE_ALARM_OFF',
+      isActive: true,
+      inactiveReasons: [],
+    },
+    softwareUpdate: {
+      versionAvailable: '',
+      availability: 'UPDATE_AVAILABILITY_UNKNOWN',
+    },
+    system: {
+      powerState: 'POWER_STATE_SLEEP',
+      gearPosition: 'GEAR_PARK',
+      driveMode: 'DRIVE_MODE_SMOOTH',
+      alarmStatus: 'ALARM_STATUS_ARMED',
+      alarmMode: 'ALARM_MODE_ON',
+      cloudConnection: 'CLOUD_CONNECTION_CONNECTED',
+      keylessDriving: 'KEYLESS_DRIVING_OFF',
+      lowPowerMode: 'LOW_POWER_MODE_STATUS_INACTIVE',
+      lteStatus: 'INTERNET_CONNECTED',
+      lteType: 'LTE_4G',
+      lastUpdatedMs: Date.now() - 45000,
+    },
+    rawRedacted: {
+      vehicleConfig: { model: 'GRAVITY', modelVariant: 'GRAND_TOURING', rearSeatConfig: '7_SEAT' },
+      vehicleState: {
+        rangeProjection: {
+          estimatedRange: 492.4,
+          estimatedRangeMin: 461.0,
+          estimatedRangeMax: 528.2,
+        },
+        batteryState: {
+          range: 550.4,
+          chargePercent: 78.0,
+          kwHr: 93.1,
+          capacityKwHr: 119.4,
+          unavailableRange: 4.8,
+        },
+      },
+    },
+  };
+
+  // DOM helpers
+  const $ = (id) => document.getElementById(id);
+
+  function loadPrefs() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.prefs) || '{}');
+      state.prefs = { ...state.prefs, ...saved };
+    } catch {
+      // ignore
+    }
+  }
+
+  function savePrefs() {
+    try {
+      localStorage.setItem(STORAGE_KEYS.prefs, JSON.stringify(state.prefs));
+    } catch {
+      // ignore
+    }
+  }
+
+  function getApiBase() {
+    if (state.prefs.customApiUrl && state.prefs.customApiUrl.trim()) {
+      return state.prefs.customApiUrl.trim().replace(/\/+$/, '');
+    }
+    const cfg = (window.LUCID_APP_CONFIG && window.LUCID_APP_CONFIG.defaultApiBaseUrl) || '';
+    const host = window.location.hostname;
+    if (host === 'localhost' || host === '127.0.0.1' || host.endsWith('.run.app') || host.endsWith('.cloud.run')) {
+      return '';
+    }
+    return cfg.replace(/\/+$/, '');
+  }
+
+  async function apiPost(endpoint, body) {
+    const base = getApiBase();
+    const url = `${base}${endpoint}`;
+    const resp = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      const err = new Error(data.error || `Request failed (${resp.status})`);
+      err.status = resp.status;
+      throw err;
+    }
+    return data;
+  }
+
+  function showToast(message, type = 'info') {
+    const container = $('toast-container');
+    const el = document.createElement('div');
+    el.className = `toast toast-${type}`;
+    el.textContent = message;
+    container.appendChild(el);
+    setTimeout(() => {
+      el.style.opacity = '0';
+      el.style.transition = 'opacity 0.25s ease';
+      setTimeout(() => el.remove(), 260);
+    }, 3400);
+  }
+
+  function formatLabel(raw) {
+    if (!raw) return '--';
+    return String(raw)
+      .replace(/^(POWER_STATE|CHARGE_STATE|DOOR_STATE|LOCK_STATE|HVAC_POWER|HVAC|DEFROST_STATE|DEFROST|MAX_AC_STATE|CREATURE_COMFORT_MODE|STEERING_WHEEL_HEATER_LEVEL|SEAT_CLIMATE_MODE|RIDE_HEIGHT_STATUS|AIR_SUSPENSION_LEVEL_STATUS|SENTRY_STATE|SENTRY_ENABLEMENT_STATE|SENTRY_THREAT|SENTRY_USB_DRIVE|KEYFOB_BATTERY_STATUS|WALKAWAY|MIRROR_FOLD_STATE|ALL_WINDOW_POSITION|REAR_SEAT_CONFIG|BATTERY_PRECON|BATTERY_CELL_TYPE|BATTERY_PACK_TYPE|MODEL_VARIANT|EDITION|INTERNET|LTE|KEYLESS_DRIVING|ALARM_STATUS|ALARM_MODE|DRIVE_MODE|GEAR)_?/i, '')
+      .replace(/_/g, ' ')
+      .toLowerCase()
+      .replace(/\b\w/g, (c) => c.toUpperCase())
+      .trim() || String(raw);
+  }
+
+  function formatPowerState(raw) {
+    const s = String(raw || '').toUpperCase();
+    if (s === '12' || s === '13' || s.includes('MONITOR')) return 'Standby';
+    if (s.includes('SLEEP_CHARGE')) return 'Charging (Asleep)';
+    if (s.includes('LIVE_CHARGE')) return 'Charging';
+    if (s.includes('SLEEP')) return 'Asleep';
+    if (s.includes('DRIVE')) return 'Driving';
+    if (s.includes('WINK') || s.includes('CLOUD')) return 'Awake';
+    if (s.includes('ACCESSORY')) return 'Accessory';
+    return formatLabel(raw);
+  }
+
+  function isChargingState(raw) {
+    const s = String(raw || '').toUpperCase();
+    return s === '8' || (s.includes('CHARGING') && !s.includes('NOT') && !s.includes('STOP'));
+  }
+
+  function isActiveHvac(raw) {
+    const s = String(raw || '').toUpperCase();
+    return ['1', '3', '5', '6', '7'].includes(s) ||
+      s.includes('ON') || s.includes('PRECONDITION') || s.includes('KEEP') || s.includes('RESIDUAL');
+  }
+
+  function isLocked(raw) {
+    const s = String(raw || '').toUpperCase();
+    return s === '2' || (s.includes('LOCKED') && !s.includes('UNLOCKED'));
+  }
+
+  function isOpenClosure(raw) {
+    const s = String(raw || '').toUpperCase();
+    return s === '1' || s === '3' || s.includes('OPEN') || s.includes('AJAR');
+  }
+
+  function fmtDist(kmVal, decimals = 0) {
+    if (kmVal === null || kmVal === undefined || Number.isNaN(Number(kmVal))) return '--';
+    const val = state.prefs.unit === 'mi' ? Number(kmVal) * KM_TO_MI : Number(kmVal);
+    return decimals > 0 ? val.toFixed(decimals) : Math.round(val).toString();
+  }
+
+  function fmtTemp(tempObj) {
+    if (!tempObj || tempObj.c === null || tempObj.c === undefined) return '--';
+    if (state.prefs.unit === 'mi') return `${Math.round(tempObj.f)}\u00B0F`;
+    return `${tempObj.c.toFixed(1)}\u00B0C`;
+  }
+
+  function fmtRelativeTime(ms) {
+    if (!ms) return 'Unknown';
+    const diffSec = Math.max(0, Math.round((Date.now() - ms) / 1000));
+    if (diffSec < 15) return 'Just now';
+    if (diffSec < 60) return `${diffSec}s ago`;
+    const mins = Math.round(diffSec / 60);
+    if (mins < 60) return `${mins}m ago`;
+    const hrs = Math.round(mins / 60);
+    return `${hrs}h ago`;
+  }
+
+  function currentVehicle() {
+    return state.vehicles[state.selectedVehicleIndex] || null;
+  }
+
+  function persistSessionIfAllowed() {
+    const remember = $('remember-session') ? $('remember-session').checked : true;
+    if (!remember || state.demo || !state.session || !state.session.refreshToken) return;
+    try {
+      localStorage.setItem(
+        STORAGE_KEYS.session,
+        JSON.stringify({
+          region: state.region,
+          refreshToken: state.session.refreshToken,
+          idToken: state.session.idToken,
+          expiryTimeSec: state.session.expiryTimeSec,
+          userProfile: state.userProfile,
+        })
+      );
+    } catch {
+      // ignore
+    }
+  }
+
+  function clearSavedSession() {
+    try {
+      localStorage.removeItem(STORAGE_KEYS.session);
+    } catch {
+      // ignore
+    }
+  }
+
+  function renderAll() {
+    const v = currentVehicle();
+    if (!v) return;
+
+    const unit = state.prefs.unit;
+    document.querySelectorAll('[data-dist-unit]').forEach((el) => {
+      el.textContent = unit;
+    });
+    $('unit-mi-btn').classList.toggle('active', unit === 'mi');
+    $('unit-km-btn').classList.toggle('active', unit === 'km');
+
+    // Header
+    $('vehicle-name').textContent = v.config.nickname || `Lucid ${formatLabel(v.config.model)}`;
+    $('vehicle-subtitle').textContent = [
+      formatLabel(v.config.model),
+      formatLabel(v.config.variant),
+    ]
+      .filter((x) => x && x !== '--')
+      .join(' ');
+    $('power-state-label').textContent = formatPowerState(v.system.powerState);
+    $('last-updated-label').textContent = fmtRelativeTime(v.system.lastUpdatedMs);
+    $('demo-pill').hidden = !state.demo;
+    $('sign-in-live-btn').hidden = !state.demo;
+
+    // Vehicle switcher
+    const switcher = $('vehicle-select');
+    if (state.vehicles.length > 1) {
+      switcher.hidden = false;
+      switcher.innerHTML = state.vehicles
+        .map(
+          (veh, idx) =>
+            `<option value="${idx}" ${idx === state.selectedVehicleIndex ? 'selected' : ''}>${
+              veh.config.nickname || formatLabel(veh.config.model)
+            }</option>`
+        )
+        .join('');
+    } else {
+      switcher.hidden = true;
+    }
+
+    // HERO RANGE
+    const hasEstimated = v.range.estimatedRangeKm !== null;
+    const primaryKm = hasEstimated ? v.range.estimatedRangeKm : v.range.epaRangeKm;
+    $('hero-estimated-range').textContent = fmtDist(primaryKm, 0);
+    $('range-source-note').textContent = hasEstimated
+      ? 'rangeProjection.estimatedRange'
+      : 'batteryState.remainingRange (EPA)';
+    $('hero-epa-range').textContent = fmtDist(v.range.epaRangeKm, 0);
+
+    const deltaEl = $('range-delta-badge');
+    if (hasEstimated && v.range.epaRangeKm !== null) {
+      const est = unit === 'mi' ? v.range.estimatedRangeKm * KM_TO_MI : v.range.estimatedRangeKm;
+      const epa = unit === 'mi' ? v.range.epaRangeKm * KM_TO_MI : v.range.epaRangeKm;
+      const diff = Math.round(est - epa);
+      deltaEl.textContent = `${diff >= 0 ? '+' : ''}${diff} ${unit} vs EPA`;
+      deltaEl.hidden = false;
+    } else {
+      deltaEl.hidden = true;
+    }
+
+    // SOC & Battery Bar
+    const soc = v.battery.chargePercent;
+    const limitPct = v.charging.limitPercent ?? 80;
+    const chargingNow = isChargingState(v.charging.state);
+
+    $('hero-soc-pct').textContent = soc !== null ? `${soc.toFixed(0)}%` : '--%';
+    $('hero-kwh-ratio').textContent =
+      v.battery.kwhr !== null && v.battery.capacityKwhr !== null
+        ? `${v.battery.kwhr.toFixed(1)} / ${v.battery.capacityKwhr.toFixed(1)} kWh`
+        : '-- kWh';
+
+    const socFill = $('soc-fill');
+    socFill.style.width = `${Math.max(0, Math.min(100, soc ?? 0))}%`;
+    socFill.classList.toggle('is-charging', chargingNow);
+    $('soc-limit-marker').style.left = `${Math.max(0, Math.min(100, limitPct))}%`;
+
+    const fullEstKm =
+      primaryKm !== null && soc && soc > 2 ? (primaryKm / soc) * 100 : null;
+    $('hero-full-est').textContent = fullEstKm ? `${fmtDist(fullEstKm, 0)} ${unit}` : '--';
+
+    if (primaryKm !== null && v.battery.kwhr && v.battery.kwhr > 1) {
+      const distVal = unit === 'mi' ? primaryKm * KM_TO_MI : primaryKm;
+      $('hero-eff').textContent = `${(distVal / v.battery.kwhr).toFixed(2)} ${unit}/kWh`;
+    } else {
+      $('hero-eff').textContent = '--';
+    }
+
+    $('hero-unavail-range').textContent =
+      v.range.unavailableRangeKm !== null && v.range.unavailableRangeKm > 0
+        ? `${fmtDist(v.range.unavailableRangeKm, 1)} ${unit}`
+        : `0 ${unit}`;
+    $('hero-limit-pct').textContent = `${Math.round(limitPct)}%`;
+
+    // Extra subfields inside rangeProjection
+    const extraEntries = Object.entries(v.range.rangeProjectionExtras || {});
+    const extrasBox = $('range-projection-extras-box');
+    const extrasGrid = $('range-projection-extras-grid');
+    if (extraEntries.length > 0) {
+      extrasBox.hidden = false;
+      extrasGrid.innerHTML = extraEntries
+        .map(([key, val]) => {
+          const prettyKey = key.replace(/([A-Z])/g, ' $1').replace(/_/g, ' ').trim();
+          let displayVal = String(val);
+          if (typeof val === 'number' && key.toLowerCase().includes('range')) {
+            displayVal = `${fmtDist(val, 1)} ${unit} (${val.toFixed(1)} km)`;
+          } else if (typeof val === 'number') {
+            displayVal = Number.isInteger(val) ? String(val) : val.toFixed(2);
+          } else if (val && typeof val === 'object') {
+            displayVal = JSON.stringify(val);
+          }
+          return `<div class="extras-kv-item"><span>${escapeHtml(prettyKey)}</span><strong>${escapeHtml(displayVal)}</strong></div>`;
+        })
+        .join('');
+    } else {
+      extrasBox.hidden = true;
+    }
+
+    // Hero overlay badges
+    const locked = isLocked(v.body.doorLocks);
+    const hvacActive = isActiveHvac(v.hvac.power);
+    $('hero-lock-badge').textContent = locked ? 'Locked' : 'Unlocked';
+    $('hero-lock-badge').className = `status-chip ${locked ? '' : 'chip-warn'}`;
+    $('hero-charge-badge').hidden = !chargingNow;
+    $('hero-charge-badge').textContent = chargingNow
+      ? `Charging ${v.charging.rateKw ? v.charging.rateKw.toFixed(1) + ' kW' : ''}`
+      : 'Charging';
+    $('hero-climate-badge').hidden = !hvacActive;
+
+    // Quick Action Tiles
+    $('btn-toggle-lock').classList.toggle('is-active', !locked);
+    $('lbl-toggle-lock').textContent = locked ? 'Unlock' : 'Lock';
+    $('sub-toggle-lock').textContent = locked ? 'Locked' : 'Unlocked';
+
+    $('btn-toggle-climate').classList.toggle('is-active', hvacActive);
+    $('sub-toggle-climate').textContent = hvacActive ? 'Active' : 'Off';
+
+    const frunkOpen = isOpenClosure(v.body.frontCargo);
+    $('btn-toggle-frunk').classList.toggle('is-active', frunkOpen);
+    $('sub-toggle-frunk').textContent = frunkOpen ? 'Open' : 'Closed';
+
+    const trunkOpen = isOpenClosure(v.body.rearCargo);
+    $('btn-toggle-trunk').classList.toggle('is-active', trunkOpen);
+    $('sub-toggle-trunk').textContent = trunkOpen ? 'Open' : 'Closed';
+
+    const portOpen = isOpenClosure(v.body.chargePort);
+    $('btn-toggle-port').classList.toggle('is-active', portOpen);
+    $('sub-toggle-port').textContent = portOpen ? 'Open' : 'Closed';
+
+    $('sub-wake').textContent = formatPowerState(v.system.powerState);
+
+    // Overview Closures & Temps
+    const inTemp = fmtTemp(v.cabin.interiorTemp);
+    const exTemp = v.cabin.exteriorTempGlitch ? 'Sensor Glitch' : fmtTemp(v.cabin.exteriorTemp);
+    $('cabin-temps-summary').textContent = `${inTemp} in / ${exTemp} out`;
+    $('ov-temps').textContent = `${inTemp} cabin \u00B7 ${exTemp} outside`;
+
+    const openDoors = [
+      ['FL', v.body.frontLeftDoor],
+      ['FR', v.body.frontRightDoor],
+      ['RL', v.body.rearLeftDoor],
+      ['RR', v.body.rearRightDoor],
+    ]
+      .filter(([, st]) => isOpenClosure(st))
+      .map(([lbl]) => lbl);
+    $('ov-doors').textContent = openDoors.length ? `Open: ${openDoors.join(', ')}` : 'All Closed';
+    $('ov-windows').textContent = formatLabel(v.body.allWindows);
+    $('ov-ride-height').textContent = formatLabel(v.body.rideHeight);
+    $('ov-sentry').textContent = v.sentry.isActive
+      ? 'Active'
+      : formatLabel(v.sentry.enablement);
+    $('ov-odometer').textContent =
+      v.chassis.odometerKm !== null ? `${Number(fmtDist(v.chassis.odometerKm, 0)).toLocaleString()} ${unit}` : '--';
+
+    // Tires
+    const tireMap = {
+      fl: $('tire-fl'),
+      fr: $('tire-fr'),
+      rl: $('tire-rl'),
+      rr: $('tire-rr'),
+    };
+    $('tire-unit-note').textContent = unit === 'mi' ? 'PSI (updates when awake)' : 'bar (updates when awake)';
+    for (const [corner, el] of Object.entries(tireMap)) {
+      const t = v.chassis.tires[corner];
+      const valEl = el.querySelector('.tire-val');
+      const stEl = el.querySelector('.tire-status');
+      const hasWarn =
+        (t.hardWarn && t.hardWarn.includes('ON')) || (t.softWarn && t.softWarn.includes('ON'));
+      el.classList.toggle('warn', Boolean(hasWarn));
+      if (t.pressure) {
+        valEl.textContent = unit === 'mi' ? `${t.pressure.psi} PSI` : `${t.pressure.bar} bar`;
+        stEl.textContent = hasWarn ? 'Low Pressure Warning' : 'Normal';
+      } else {
+        valEl.textContent = '--';
+        stEl.textContent = 'Asleep / Unavailable';
+      }
+    }
+
+    // TAB 2: CHARGING & BATTERY
+    const chgBadge = $('chg-state-badge');
+    chgBadge.textContent = chargingNow ? 'Charging' : formatLabel(v.charging.state);
+    chgBadge.className = `status-chip ${chargingNow ? 'chip-good' : ''}`;
+    $('chg-rate-kw').textContent = `${(v.charging.rateKw ?? 0).toFixed(1)} kW`;
+    const speedVal =
+      unit === 'mi'
+        ? `${Math.round(v.charging.rateMph ?? 0)} mi/hr`
+        : `${Math.round((v.charging.rateMph ?? 0) / KM_TO_MI)} km/hr`;
+    $('chg-rate-mph').textContent = speedVal;
+    $('chg-time-left').textContent =
+      v.charging.minutesRemaining !== null
+        ? formatMinutes(v.charging.minutesRemaining)
+        : '--';
+    $('chg-session-added').textContent =
+      v.charging.sessionKwh
+        ? `${v.charging.sessionKwh.toFixed(1)} kWh (${
+            unit === 'mi'
+              ? Math.round(v.charging.sessionMi || 0) + ' mi'
+              : Math.round((v.charging.sessionMi || 0) / KM_TO_MI) + ' km'
+          })`
+        : '--';
+
+    const limitRounded = Math.round(limitPct);
+    $('charge-limit-slider').value = String(limitRounded);
+    $('charge-limit-value').textContent = `${limitRounded}%`;
+
+    const amps = v.charging.activeAcCurrentLimit || v.charging.energyAcCurrentLimit || 48;
+    $('ac-amps-slider').value = String(Math.min(80, Math.max(6, amps)));
+    $('ac-amps-value').textContent = `${amps} A`;
+    $('ac-amps-note').textContent = `Active: ${v.charging.activeAcCurrentLimit ?? '--'} A · Energy: ${v.charging.energyAcCurrentLimit ?? '--'} A`;
+
+    // Pack Health
+    const preconActive = String(v.battery.preconditioningStatus || '').includes('ON');
+    $('bat-precon-badge').textContent = preconActive ? 'Preconditioning' : 'Precon Off';
+    $('bat-precon-badge').className = `status-chip ${preconActive ? 'chip-accent' : ''}`;
+    $('bat-kwhr').textContent = v.battery.kwhr !== null ? `${v.battery.kwhr.toFixed(2)} kWh` : '--';
+    $('bat-capacity').textContent =
+      v.battery.capacityKwhr !== null ? `${v.battery.capacityKwhr.toFixed(2)} kWh` : '--';
+    $('bat-cell-temps').textContent =
+      v.battery.minCellTemp || v.battery.maxCellTemp
+        ? `${fmtTemp(v.battery.minCellTemp)} / ${fmtTemp(v.battery.maxCellTemp)}`
+        : '--';
+    $('bat-precon-detail').textContent = preconActive
+      ? `Active${v.battery.preconditioningTimeRemaining ? ` (${v.battery.preconditioningTimeRemaining} min left)` : ''}`
+      : formatLabel(v.battery.preconditioningStatus);
+    $('bat-chemistry').textContent = [formatLabel(v.battery.cellType), formatLabel(v.battery.packType)]
+      .filter((x) => x !== '--' && x !== 'Unknown')
+      .join(' · ') || 'Standard Pack';
+    $('bat-bmu').textContent = v.battery.bmuVersion || '--';
+
+    // TAB 3: CLIMATE
+    $('hvac-power-badge').textContent = hvacActive ? formatLabel(v.hvac.power) : 'Off';
+    $('hvac-power-badge').className = `status-chip ${hvacActive ? 'chip-accent' : ''}`;
+    $('clim-interior').textContent = inTemp;
+    $('clim-exterior').textContent = exTemp;
+    renderTargetTemp();
+
+    const defrostOn = String(v.hvac.defrost || '').includes('ON');
+    $('btn-defrost').classList.toggle('is-active', defrostOn);
+    $('lbl-defrost').textContent = defrostOn ? 'On' : 'Off';
+
+    const maxAcOn = String(v.hvac.maxAcStatus || '').includes('ON');
+    $('btn-max-ac').classList.toggle('is-active', maxAcOn);
+    $('lbl-max-ac').textContent = maxAcOn ? 'On' : 'Off';
+
+    const creatureOn = String(v.hvac.creatureComfort || '').includes('ON');
+    $('btn-creature').classList.toggle('is-active', creatureOn);
+    $('lbl-creature').textContent = creatureOn ? 'On' : 'Off';
+
+    const steerStr = String(v.hvac.steeringHeaterLevel || v.hvac.steeringHeater || 'OFF');
+    let steerNum = 0;
+    if (steerStr.includes('1') || steerStr.includes('LOW')) steerNum = 1;
+    else if (steerStr.includes('2') || steerStr.includes('MED')) steerNum = 2;
+    else if (steerStr.includes('3') || steerStr.includes('HIGH')) steerNum = 3;
+    $('steering-level-lbl').textContent = ['Off', 'Low', 'Med', 'High'][steerNum];
+    document.querySelectorAll('[data-steer]').forEach((btn) => {
+      btn.classList.toggle('active', Number(btn.dataset.steer) === steerNum);
+    });
+
+    // Seats
+    const seatStates = {
+      driverHeat: normalizeSeatLabel(v.hvac.seats.driverHeatBack),
+      driverVent: normalizeSeatLabel(v.hvac.seats.driverVentBack),
+      passengerHeat: normalizeSeatLabel(v.hvac.seats.passengerHeatBack),
+      passengerVent: normalizeSeatLabel(v.hvac.seats.passengerVentBack),
+      rearLeftHeat: normalizeSeatLabel(v.hvac.seats.rearLeftHeat),
+      rearCenterHeat: normalizeSeatLabel(v.hvac.seats.rearCenterHeat),
+      rearRightHeat: normalizeSeatLabel(v.hvac.seats.rearRightHeat),
+    };
+    for (const [k, lbl] of Object.entries(seatStates)) {
+      const el = $(`seat-${k}`);
+      if (el) {
+        el.textContent = lbl;
+        const btn = el.closest('.seat-btn');
+        if (btn) btn.classList.toggle('is-active', lbl !== 'Off');
+      }
+    }
+
+    // TAB 4: CONTROL & NAV
+    const rideNorm = formatLabel(v.body.rideHeight).toLowerCase();
+    $('ride-height-badge').textContent = formatLabel(v.body.rideHeight);
+    document.querySelectorAll('[data-ride]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.ride === rideNorm);
+    });
+
+    const keylessOn = String(v.system.keylessDriving || '').includes('ON');
+    $('lbl-keyless').textContent = keylessOn ? 'On' : 'Off';
+    $('ctrl-walkaway').textContent = formatLabel(v.body.walkawayLock);
+    $('ctrl-keyfob').textContent = formatLabel(v.body.keyfobBattery);
+    $('ctrl-mirrors').textContent = formatLabel(v.body.mirrorFold);
+
+    $('sentry-status-badge').textContent = v.sentry.isActive
+      ? 'Active'
+      : formatLabel(v.sentry.enablement);
+    $('sentry-status-badge').className = `status-chip ${v.sentry.isActive ? 'chip-good' : ''}`;
+    $('sentry-threat').textContent = formatLabel(v.sentry.threatLevel);
+    $('sentry-usb').textContent = formatLabel(v.sentry.usbDriveStatus);
+    $('sentry-cost').textContent =
+      v.sentry.rangeCostPerDay !== null ? `~${fmtDist(v.sentry.rangeCostPerDay, 0)} ${unit}/day` : '--';
+    $('sentry-reasons').textContent =
+      v.sentry.inactiveReasons && v.sentry.inactiveReasons.length
+        ? v.sentry.inactiveReasons.join(', ')
+        : 'None';
+
+    // GPS
+    const { latitude, longitude, elevationM, heading } = v.gps;
+    if (latitude !== null && longitude !== null) {
+      $('gps-coords').textContent = `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
+      $('open-apple-maps').href = `https://maps.apple.com/?ll=${latitude},${longitude}&q=${encodeURIComponent(
+        v.config.nickname || 'Lucid Gravity'
+      )}`;
+      $('open-google-maps').href = `https://www.google.com/maps/search/?api=1&query=${latitude},${longitude}`;
+    } else {
+      $('gps-coords').textContent = 'Unavailable';
+    }
+    $('gps-heading').textContent = heading !== null ? `${Math.round(heading)}\u00B0 ${compassDir(heading)}` : '--';
+    $('gps-elevation').textContent =
+      elevationM !== null
+        ? unit === 'mi'
+          ? `${Math.round(elevationM * 3.28084).toLocaleString()} ft`
+          : `${elevationM} m`
+        : '--';
+
+    // TAB 5: SPECS & RAW API
+    const vinText = v.config.vin
+      ? state.vinRevealed
+        ? v.config.vin
+        : `${v.config.vin.slice(0, 6)}•••••${v.config.vin.slice(-4)}`
+      : '--';
+    const specs = [
+      ['Model', `${formatLabel(v.config.model)} ${formatLabel(v.config.variant)}`],
+      ['VIN', vinText],
+      ['Paint', formatLabel(v.config.paintColor)],
+      ['Interior', formatLabel(v.config.interior)],
+      ['Wheels', formatLabel(v.config.wheels)],
+      ['Appearance', formatLabel(v.config.look)],
+      ['Roof', formatLabel(v.config.roof)],
+      ['Seating', formatLabel(v.config.rearSeatConfig)],
+      ['Battery Config', formatLabel(v.config.batteryType)],
+      ['Drive Mode', formatLabel(v.system.driveMode)],
+    ];
+    $('spec-list').innerHTML = specs
+      .map(([k, val]) => `<div class="kv-row"><span>${escapeHtml(k)}</span><strong>${escapeHtml(val)}</strong></div>`)
+      .join('');
+    $('reveal-vin-btn').textContent = state.vinRevealed ? 'Hide VIN' : 'Reveal VIN';
+
+    $('sw-installed').textContent = v.chassis.softwareVersion || '--';
+    $('sw-available').textContent = v.softwareUpdate.versionAvailable || 'Up to date';
+    $('sw-lte').textContent = [formatLabel(v.system.lteType), formatLabel(v.system.lteStatus)]
+      .filter((x) => x !== '--')
+      .join(' · ');
+
+    renderRawJson();
+    renderSnapshots();
+    renderFavTrips();
+  }
+
+  function renderTargetTemp() {
+    const el = $('target-temp-display');
+    if (state.prefs.unit === 'mi') {
+      el.textContent = `${Math.round((state.targetTempC * 9) / 5 + 32)}\u00B0F`;
+    } else {
+      el.textContent = `${state.targetTempC.toFixed(1)}\u00B0C`;
+    }
+  }
+
+  function normalizeSeatLabel(raw) {
+    const s = String(raw || '').toUpperCase();
+    if (s.includes('HIGH') || s === '5') return 'High';
+    if (s.includes('MED') || s === '4') return 'Med';
+    if (s.includes('LOW') || s === '3') return 'Low';
+    return 'Off';
+  }
+
+  function formatMinutes(mins) {
+    if (mins < 60) return `${mins} min`;
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    return `${h}h ${m}m`;
+  }
+
+  function compassDir(deg) {
+    const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+    return dirs[Math.round(((deg % 360) / 45)) % 8];
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function renderRawJson() {
+    const v = currentVehicle();
+    const pre = $('raw-json-pre');
+    const filter = ($('raw-filter-input').value || '').trim().toLowerCase();
+    const payload = {
+      rangeProjection: v ? v.range.rangeProjectionRaw : null,
+      vehicle: v ? v.rawRedacted : state.rawRedacted,
+    };
+    const fullStr = JSON.stringify(payload, null, 2);
+    if (!filter) {
+      pre.textContent = fullStr;
+      return;
+    }
+    const lines = fullStr.split('\n');
+    const matched = [];
+    for (let i = 0; i < lines.length; i++) {
+      if (lines[i].toLowerCase().includes(filter)) {
+        const start = Math.max(0, i - 2);
+        const end = Math.min(lines.length - 1, i + 4);
+        for (let j = start; j <= end; j++) {
+          matched.push(lines[j]);
+        }
+        matched.push('---');
+        i = end;
+      }
+    }
+    pre.textContent = matched.length ? matched.join('\n') : `No lines matching "${filter}"`;
+  }
+
+  // SNAPSHOT HISTORY (Local device storage)
+  function getSnapshots() {
+    try {
+      return JSON.parse(localStorage.getItem(STORAGE_KEYS.snapshots) || '[]');
+    } catch {
+      return [];
+    }
+  }
+
+  function saveCurrentSnapshot() {
+    const v = currentVehicle();
+    if (!v) return;
+    const list = getSnapshots();
+    list.unshift({
+      ts: Date.now(),
+      nickname: v.config.nickname,
+      estimatedRangeKm: v.range.estimatedRangeKm,
+      epaRangeKm: v.range.epaRangeKm,
+      soc: v.battery.chargePercent,
+      kwhr: v.battery.kwhr,
+      capacityKwhr: v.battery.capacityKwhr,
+      odometerKm: v.chassis.odometerKm,
+    });
+    const trimmed = list.slice(0, 120);
+    localStorage.setItem(STORAGE_KEYS.snapshots, JSON.stringify(trimmed));
+    renderSnapshots();
+    showToast('Saved range & battery snapshot', 'success');
+  }
+
+  function renderSnapshots() {
+    const list = getSnapshots();
+    const unit = state.prefs.unit;
+    const chartWrap = $('snapshot-chart-wrap');
+    const listEl = $('snapshot-list');
+
+    if (!list.length) {
+      chartWrap.innerHTML = '<span class="muted-empty">Save snapshots to chart estimated range &amp; pack capacity over time.</span>';
+      listEl.innerHTML = '';
+      return;
+    }
+
+    const recent = [...list].slice(0, 20).reverse();
+    const values = recent
+      .map((s) => {
+        const km = s.estimatedRangeKm ?? s.epaRangeKm;
+        if (km === null || km === undefined) return null;
+        return unit === 'mi' ? km * KM_TO_MI : km;
+      })
+      .filter((n) => n !== null);
+
+    if (values.length >= 2) {
+      const min = Math.min(...values) * 0.92;
+      const max = Math.max(...values) * 1.05 || 1;
+      const w = 320;
+      const h = 72;
+      const pts = values
+        .map((val, i) => {
+          const x = (i / (values.length - 1)) * (w - 16) + 8;
+          const y = h - 10 - ((val - min) / (max - min || 1)) * (h - 20);
+          return `${x.toFixed(1)},${y.toFixed(1)}`;
+        })
+        .join(' ');
+      chartWrap.innerHTML = `
+        <svg viewBox="0 0 ${w} ${h}" width="100%" height="72" aria-label="Range snapshot trend">
+          <polyline fill="none" stroke="#d9bc8c" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" points="${pts}" />
+        </svg>`;
+    } else {
+      chartWrap.innerHTML = '<span class="muted-empty">Add one more snapshot to plot a trend line.</span>';
+    }
+
+    listEl.innerHTML = list
+      .slice(0, 12)
+      .map((s) => {
+        const dateStr = new Date(s.ts).toLocaleString([], {
+          month: 'short',
+          day: 'numeric',
+          hour: 'numeric',
+          minute: '2-digit',
+        });
+        const est = s.estimatedRangeKm !== null ? `${fmtDist(s.estimatedRangeKm, 0)} ${unit} est` : `${fmtDist(s.epaRangeKm, 0)} ${unit} EPA`;
+        const cap = s.capacityKwhr ? `${s.capacityKwhr.toFixed(1)} kWh cap` : '';
+        return `
+          <div class="record-item">
+            <div>
+              <strong>${escapeHtml(est)} &middot; ${s.soc ?? '--'}%</strong>
+              <small>${escapeHtml(dateStr)} ${cap ? '&middot; ' + escapeHtml(cap) : ''}</small>
+            </div>
+            <span class="mono-muted">${s.odometerKm ? fmtDist(s.odometerKm, 0) + ' ' + unit : ''}</span>
+          </div>`;
+      })
+      .join('');
+  }
+
+  function exportSnapshotsCsv() {
+    const list = getSnapshots();
+    if (!list.length) {
+      showToast('No snapshots saved yet', 'error');
+      return;
+    }
+    const header = 'timestamp,vehicle,estimated_range_mi,epa_range_mi,soc_pct,kwhr,capacity_kwhr,odometer_mi\n';
+    const rows = list
+      .map((s) => [
+        new Date(s.ts).toISOString(),
+        `"${(s.nickname || '').replace(/"/g, '""')}"`,
+        s.estimatedRangeKm !== null ? (s.estimatedRangeKm * KM_TO_MI).toFixed(1) : '',
+        s.epaRangeKm !== null ? (s.epaRangeKm * KM_TO_MI).toFixed(1) : '',
+        s.soc ?? '',
+        s.kwhr ?? '',
+        s.capacityKwhr ?? '',
+        s.odometerKm !== null ? (s.odometerKm * KM_TO_MI).toFixed(1) : '',
+      ].join(','))
+      .join('\n');
+    const blob = new Blob([header + rows], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `lucid-gravity-snapshots-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  // FAVORITE TRIPS
+  function getFavTrips() {
+    try {
+      return JSON.parse(localStorage.getItem(STORAGE_KEYS.favTrips) || '[]');
+    } catch {
+      return [];
+    }
+  }
+
+  function renderFavTrips() {
+    const favs = getFavTrips();
+    const wrap = $('fav-trips-list');
+    if (!favs.length) {
+      wrap.innerHTML = '';
+      return;
+    }
+    wrap.innerHTML = favs
+      .map(
+        (f, i) =>
+          `<button type="button" class="trip-chip" data-fav-idx="${i}">&#9992; ${escapeHtml(f.label)}</button>`
+      )
+      .join('');
+    wrap.querySelectorAll('.trip-chip').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const item = favs[Number(btn.dataset.favIdx)];
+        if (item) {
+          $('trip-query').value = item.query;
+          sendDestinationToCar(item.query);
+        }
+      });
+    });
+  }
+
+  // API ACTIONS
+  async function handleLogin(email, password, region) {
+    const errEl = $('login-error');
+    const btn = $('login-submit-btn');
+    errEl.hidden = true;
+    btn.disabled = true;
+    btn.textContent = 'Signing in...';
+
+    try {
+      const data = await apiPost('/api/login', { username: email, password, region });
+      state.demo = false;
+      state.region = region;
+      state.session = data.session;
+      state.userProfile = data.userProfile;
+      state.vehicles = data.vehicles || [];
+      state.selectedVehicleIndex = 0;
+      state.rawRedacted = data.rawRedacted;
+      persistSessionIfAllowed();
+      enterMainView();
+      showToast('Connected to Lucid Motors', 'success');
+    } catch (err) {
+      errEl.textContent = err.message || 'Sign in failed';
+      errEl.hidden = false;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Sign In to Lucid';
+    }
+  }
+
+  async function refreshVehicles(silent = false) {
+    if (state.demo) {
+      DEMO_VEHICLE.system.lastUpdatedMs = Date.now();
+      renderAll();
+      if (!silent) showToast('Preview telemetry refreshed', 'info');
+      return;
+    }
+    if (!state.session) return;
+
+    const btn = $('refresh-btn');
+    btn.classList.add('is-refreshing');
+    try {
+      const data = await apiPost('/api/refresh', {
+        idToken: state.session.idToken,
+        refreshToken: state.session.refreshToken,
+        expiryTimeSec: state.session.expiryTimeSec,
+        region: state.region,
+      });
+      if (data.session) {
+        state.session = data.session;
+        persistSessionIfAllowed();
+      }
+      if (Array.isArray(data.vehicles) && data.vehicles.length) {
+        state.vehicles = data.vehicles;
+      }
+      if (data.rawRedacted) {
+        state.rawRedacted = data.rawRedacted;
+      }
+      renderAll();
+      if (!silent) showToast('Vehicle state updated', 'success');
+    } catch (err) {
+      if (err.status === 401) {
+        showToast('Session expired — please sign in again', 'error');
+        signOut();
+      } else if (!silent) {
+        showToast(err.message || 'Refresh failed', 'error');
+      }
+    } finally {
+      btn.classList.remove('is-refreshing');
+    }
+  }
+
+  async function sendCommand(command, params = {}, label = 'Command sent', buttonEl = null) {
+    const v = currentVehicle();
+    if (!v) return;
+
+    if (state.demo) {
+      applyDemoMutation(v, command, params);
+      renderAll();
+      showToast(`${label} (preview mode)`, 'success');
+      return;
+    }
+
+    if (buttonEl) buttonEl.classList.add('is-busy');
+    try {
+      const data = await apiPost('/api/command', {
+        idToken: state.session.idToken,
+        refreshToken: state.session.refreshToken,
+        expiryTimeSec: state.session.expiryTimeSec,
+        region: state.region,
+        vehicleId: v.vehicleId,
+        command,
+        params,
+        autoWake: state.prefs.autoWake,
+      });
+      if (data.session) {
+        state.session = data.session;
+        persistSessionIfAllowed();
+      }
+      showToast(label, 'success');
+      setTimeout(() => refreshVehicles(true), 2200);
+    } catch (err) {
+      showToast(err.message || 'Command failed', 'error');
+    } finally {
+      if (buttonEl) buttonEl.classList.remove('is-busy');
+    }
+  }
+
+  function applyDemoMutation(v, cmd, params) {
+    switch (cmd) {
+      case 'lock': v.body.doorLocks = 'LOCKED'; break;
+      case 'unlock': v.body.doorLocks = 'UNLOCKED'; break;
+      case 'frunk_open': v.body.frontCargo = 'OPEN'; break;
+      case 'frunk_close': v.body.frontCargo = 'CLOSED'; break;
+      case 'trunk_open': v.body.rearCargo = 'OPEN'; break;
+      case 'trunk_close': v.body.rearCargo = 'CLOSED'; break;
+      case 'charge_port_open': v.body.chargePort = 'OPEN'; break;
+      case 'charge_port_close': v.body.chargePort = 'CLOSED'; break;
+      case 'climate_on': v.hvac.power = 'HVAC_PRECONDITION'; break;
+      case 'climate_keep': v.hvac.power = 'HVAC_KEEP_TEMP'; break;
+      case 'climate_off': v.hvac.power = 'HVAC_OFF'; break;
+      case 'defrost_on': v.hvac.defrost = 'DEFROST_ON'; break;
+      case 'defrost_off': v.hvac.defrost = 'DEFROST_OFF'; break;
+      case 'max_ac_on': v.hvac.maxAcStatus = 'MAX_AC_STATE_ON'; break;
+      case 'max_ac_off': v.hvac.maxAcStatus = 'MAX_AC_STATE_OFF'; break;
+      case 'creature_comfort_on': v.hvac.creatureComfort = 'CREATURE_COMFORT_MODE_ON'; break;
+      case 'creature_comfort_off': v.hvac.creatureComfort = 'CREATURE_COMFORT_MODE_OFF'; break;
+      case 'battery_precon_on': v.battery.preconditioningStatus = 'BATTERY_PRECON_ON'; break;
+      case 'battery_precon_off': v.battery.preconditioningStatus = 'BATTERY_PRECON_OFF'; break;
+      case 'set_charge_limit': v.charging.limitPercent = params.limitPercent; break;
+      case 'set_ac_current_limit': v.charging.activeAcCurrentLimit = params.amps; break;
+      case 'charge_start': v.charging.state = 'CHARGING'; v.charging.rateKw = 11.4; v.charging.rateMph = 34; break;
+      case 'charge_stop': v.charging.state = 'STOPPED'; v.charging.rateKw = 0; v.charging.rateMph = 0; break;
+      case 'steering_heater': v.hvac.steeringHeaterLevel = `STEERING_WHEEL_HEATER_LEVEL_${params.level || 'OFF'}`; break;
+      case 'ride_height': v.body.rideHeight = `RIDE_HEIGHT_STATUS_${String(params.level).toUpperCase()}`; break;
+      case 'sentry_on': v.sentry.isActive = true; v.sentry.enablement = 'SENTRY_STATE_ENABLED'; break;
+      case 'sentry_off': v.sentry.isActive = false; v.sentry.enablement = 'SENTRY_STATE_DISABLED'; break;
+      case 'keyless_driving_on': v.system.keylessDriving = 'KEYLESS_DRIVING_ON'; break;
+      case 'keyless_driving_off': v.system.keylessDriving = 'KEYLESS_DRIVING_OFF'; break;
+      case 'windows_vent': v.body.allWindows = 'ALL_WINDOW_POSITION_OPEN'; break;
+      case 'windows_close': v.body.allWindows = 'ALL_WINDOW_POSITION_CLOSED'; break;
+      case 'wakeup': v.system.powerState = 'POWER_STATE_WINK'; break;
+      case 'seat_climate':
+        if (params.driverHeat) v.hvac.seats.driverHeatBack = `SEAT_CLIMATE_MODE_${params.driverHeat.toUpperCase()}`;
+        if (params.driverVent) v.hvac.seats.driverVentBack = `SEAT_CLIMATE_MODE_${params.driverVent.toUpperCase()}`;
+        if (params.passengerHeat) v.hvac.seats.passengerHeatBack = `SEAT_CLIMATE_MODE_${params.passengerHeat.toUpperCase()}`;
+        if (params.passengerVent) v.hvac.seats.passengerVentBack = `SEAT_CLIMATE_MODE_${params.passengerVent.toUpperCase()}`;
+        if (params.rearLeftHeat) v.hvac.seats.rearLeftHeat = `SEAT_CLIMATE_MODE_${params.rearLeftHeat.toUpperCase()}`;
+        if (params.rearCenterHeat) v.hvac.seats.rearCenterHeat = `SEAT_CLIMATE_MODE_${params.rearCenterHeat.toUpperCase()}`;
+        if (params.rearRightHeat) v.hvac.seats.rearRightHeat = `SEAT_CLIMATE_MODE_${params.rearRightHeat.toUpperCase()}`;
+        break;
+      default: break;
+    }
+  }
+
+  async function loadExtras() {
+    const v = currentVehicle();
+    if (!v) return;
+    if (state.demo) {
+      renderExtras({
+        chargingSchedule: { schedule_on: true, start_time: '22:00', end_time: '06:00', weekday_on: false },
+        otaHistory: [
+          { version: '3.2.14', updateTime: '2026-11-18T08:12:00Z' },
+          { version: '3.1.51', updateTime: '2026-09-24T06:40:00Z' },
+          { version: '3.0.18', updateTime: '2026-07-02T05:15:00Z' },
+        ],
+        chargingRecords: [
+          {
+            startTime: Math.floor(Date.now() / 1000) - 86400 * 5,
+            totalEnergyKwh: 64.2,
+            chargeTimeSec: 1680,
+            locationName: 'Electrify America — Kettleman City',
+            locationCity: 'CA',
+          },
+          {
+            startTime: Math.floor(Date.now() / 1000) - 86400 * 14,
+            totalEnergyKwh: 51.8,
+            chargeTimeSec: 1320,
+            locationName: 'Tesla Supercharger V4 — Gilroy',
+            locationCity: 'CA',
+          },
+        ],
+        documents: {},
+      });
+      showToast('Loaded sample history & schedule', 'info');
+      return;
+    }
+
+    try {
+      const data = await apiPost('/api/extras', {
+        idToken: state.session.idToken,
+        refreshToken: state.session.refreshToken,
+        expiryTimeSec: state.session.expiryTimeSec,
+        region: state.region,
+        vehicleId: v.vehicleId,
+        vin: v.config.vin,
+        emaId: v.config.emaId,
+        model: v.config.model,
+        softwareVersion: v.chassis.softwareVersion,
+      });
+      if (data.session) {
+        state.session = data.session;
+        persistSessionIfAllowed();
+      }
+      renderExtras(data);
+      showToast('Synced schedule, OTA history & charging records', 'success');
+    } catch (err) {
+      showToast(err.message || 'Could not load extended data', 'error');
+    }
+  }
+
+  function renderExtras(data) {
+    state.extras = data;
+    if (data.chargingSchedule) {
+      $('sched-enabled').checked = Boolean(data.chargingSchedule.schedule_on);
+      if (data.chargingSchedule.start_time) $('sched-start').value = data.chargingSchedule.start_time.slice(0, 5);
+      if (data.chargingSchedule.end_time) $('sched-end').value = data.chargingSchedule.end_time.slice(0, 5);
+      $('sched-weekday').checked = Boolean(data.chargingSchedule.weekday_on);
+    }
+
+    const otaEl = $('ota-history-list');
+    if (data.otaHistory && data.otaHistory.length) {
+      otaEl.innerHTML = [...data.otaHistory]
+        .reverse()
+        .map((entry) => {
+          const dt = entry.updateTime ? new Date(entry.updateTime).toLocaleDateString() : '';
+          return `<div class="record-item"><strong class="mono">${escapeHtml(entry.version)}</strong><span class="mono-muted">${escapeHtml(dt)}</span></div>`;
+        })
+        .join('');
+    } else {
+      otaEl.innerHTML = '<p class="muted-empty">No OTA history returned for this vehicle.</p>';
+    }
+
+    const docRow = $('doc-links-row');
+    const links = [];
+    if (data.documents && data.documents.releaseNotesUrl) {
+      links.push(`<a class="btn btn-subtle btn-xs" target="_blank" rel="noopener noreferrer" href="${escapeHtml(data.documents.releaseNotesUrl)}">Release Notes PDF</a>`);
+    }
+    if (data.documents && data.documents.recallNoticeUrl) {
+      links.push(`<a class="btn btn-subtle btn-xs" target="_blank" rel="noopener noreferrer" href="${escapeHtml(data.documents.recallNoticeUrl)}">Recall Notices</a>`);
+    }
+    docRow.innerHTML = links.join('');
+
+    const cdrEl = $('cdr-list');
+    if (data.chargingRecords && data.chargingRecords.length) {
+      cdrEl.innerHTML = data.chargingRecords
+        .map((r) => {
+          const dt = r.startTime ? new Date(Number(r.startTime) * 1000).toLocaleDateString() : '';
+          const mins = r.chargeTimeSec ? `${Math.round(r.chargeTimeSec / 60)} min` : '';
+          return `
+            <div class="record-item">
+              <div>
+                <strong>${escapeHtml(r.locationName || 'Public Charger')}</strong>
+                <small>${escapeHtml([r.locationCity, dt, mins].filter(Boolean).join(' · '))}</small>
+              </div>
+              <span class="mono-strong">${r.totalEnergyKwh ? r.totalEnergyKwh.toFixed(1) + ' kWh' : '--'}</span>
+            </div>`;
+        })
+        .join('');
+    } else {
+      cdrEl.innerHTML = '<p class="muted-empty">No public charging records found.</p>';
+    }
+  }
+
+  async function sendDestinationToCar(rawInput) {
+    const query = rawInput.trim();
+    if (!query) return;
+    let lat = null;
+    let lon = null;
+    let name = query;
+    let address = query;
+
+    const coordMatch = query.match(/^(-?\d{1,3}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)$/);
+    if (coordMatch) {
+      lat = Number(coordMatch[1]);
+      lon = Number(coordMatch[2]);
+      name = 'Pinned Coordinates';
+    } else {
+      try {
+        showToast('Looking up destination coordinates...', 'info');
+        const res = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`
+        );
+        const hits = await res.json();
+        if (!hits || !hits.length) {
+          showToast('Address not found — try entering lat, lon directly', 'error');
+          return;
+        }
+        lat = Number(hits[0].lat);
+        lon = Number(hits[0].lon);
+        name = hits[0].name || query;
+        address = hits[0].display_name || query;
+      } catch {
+        showToast('Could not geocode address — enter lat, lon coordinates instead', 'error');
+        return;
+      }
+    }
+
+    await sendCommand('share_trip', { latitude: lat, longitude: lon, name, address }, `Sent "${name}" to Gravity nav`);
+  }
+
+  function enterMainView() {
+    $('auth-view').hidden = true;
+    $('main-view').hidden = false;
+    $('pref-auto-refresh').checked = state.prefs.autoRefresh;
+    $('pref-auto-wake').checked = state.prefs.autoWake;
+    $('pref-api-url').value = state.prefs.customApiUrl || '';
+    renderAll();
+    syncAutoRefresh();
+  }
+
+  function signOut() {
+    clearSavedSession();
+    state.demo = false;
+    state.session = null;
+    state.vehicles = [];
+    state.rawRedacted = null;
+    if (state.autoRefreshTimer) {
+      clearInterval(state.autoRefreshTimer);
+      state.autoRefreshTimer = null;
+    }
+    $('main-view').hidden = true;
+    $('auth-view').hidden = false;
+    $('login-password').value = '';
+  }
+
+  function syncAutoRefresh() {
+    if (state.autoRefreshTimer) {
+      clearInterval(state.autoRefreshTimer);
+      state.autoRefreshTimer = null;
+    }
+    if (state.prefs.autoRefresh && !state.demo && state.session) {
+      state.autoRefreshTimer = setInterval(() => {
+        if (document.visibilityState === 'visible') {
+          refreshVehicles(true);
+        }
+      }, 60000);
+    }
+  }
+
+  function switchTab(tabName) {
+    document.querySelectorAll('.tab-panel').forEach((p) => {
+      p.classList.toggle('active', p.id === `tab-${tabName}`);
+    });
+    document.querySelectorAll('[data-tab]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.tab === tabName);
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function bindEvents() {
+    // Password visibility
+    $('toggle-password-btn').addEventListener('click', () => {
+      const inp = $('login-password');
+      const showing = inp.type === 'text';
+      inp.type = showing ? 'password' : 'text';
+      $('toggle-password-btn').textContent = showing ? 'Show' : 'Hide';
+    });
+
+    // Login form
+    $('login-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      handleLogin($('login-email').value, $('login-password').value, $('login-region').value);
+    });
+
+    // Demo mode
+    $('demo-mode-btn').addEventListener('click', () => {
+      state.demo = true;
+      state.vehicles = [structuredClone(DEMO_VEHICLE)];
+      state.selectedVehicleIndex = 0;
+      state.rawRedacted = DEMO_VEHICLE.rawRedacted;
+      enterMainView();
+      showToast('Previewing sample Lucid Gravity GT telemetry', 'info');
+    });
+
+    $('sign-in-live-btn').addEventListener('click', () => {
+      signOut();
+    });
+
+    // Navigation
+    document.querySelectorAll('[data-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    // Unit toggle
+    document.querySelectorAll('.unit-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.prefs.unit = btn.dataset.unit;
+        savePrefs();
+        renderAll();
+      });
+    });
+
+    // Vehicle switcher
+    $('vehicle-select').addEventListener('change', (e) => {
+      state.selectedVehicleIndex = Number(e.target.value) || 0;
+      renderAll();
+    });
+
+    // Refresh
+    $('refresh-btn').addEventListener('click', () => refreshVehicles(false));
+
+    // Direct commands & smart toggles
+    document.querySelectorAll('[data-cmd]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const v = currentVehicle();
+        if (!v) return;
+        const cmd = btn.dataset.cmd;
+        if (cmd === 'toggle_lock') {
+          const locked = isLocked(v.body.doorLocks);
+          sendCommand(locked ? 'unlock' : 'lock', {}, locked ? 'Doors unlocked' : 'Doors locked', btn);
+        } else if (cmd === 'toggle_climate') {
+          const active = isActiveHvac(v.hvac.power);
+          sendCommand(
+            active ? 'climate_off' : 'climate_on',
+            active ? {} : { tempC: state.targetTempC },
+            active ? 'Climate turned off' : 'Cabin preconditioning started',
+            btn
+          );
+        } else if (cmd === 'toggle_frunk') {
+          const open = isOpenClosure(v.body.frontCargo);
+          sendCommand(open ? 'frunk_close' : 'frunk_open', {}, open ? 'Closing frunk' : 'Opening frunk', btn);
+        } else if (cmd === 'toggle_trunk') {
+          const open = isOpenClosure(v.body.rearCargo);
+          sendCommand(open ? 'trunk_close' : 'trunk_open', {}, open ? 'Closing trunk' : 'Opening trunk', btn);
+        } else if (cmd === 'toggle_charge_port') {
+          const open = isOpenClosure(v.body.chargePort);
+          sendCommand(open ? 'charge_port_close' : 'charge_port_open', {}, open ? 'Closing charge port' : 'Opening charge port', btn);
+        } else if (cmd === 'toggle_defrost') {
+          const on = String(v.hvac.defrost || '').includes('ON');
+          sendCommand(on ? 'defrost_off' : 'defrost_on', {}, on ? 'Defrost off' : 'Defrost on', btn);
+        } else if (cmd === 'toggle_max_ac') {
+          const on = String(v.hvac.maxAcStatus || '').includes('ON');
+          sendCommand(on ? 'max_ac_off' : 'max_ac_on', {}, on ? 'Max A/C off' : 'Max A/C on', btn);
+        } else if (cmd === 'toggle_creature') {
+          const on = String(v.hvac.creatureComfort || '').includes('ON');
+          sendCommand(on ? 'creature_comfort_off' : 'creature_comfort_on', {}, on ? 'Creature Comfort off' : 'Creature Comfort enabled', btn);
+        } else if (cmd === 'toggle_keyless') {
+          const on = String(v.system.keylessDriving || '').includes('ON');
+          sendCommand(on ? 'keyless_driving_off' : 'keyless_driving_on', {}, on ? 'Keyless driving disabled' : 'Keyless driving enabled', btn);
+        } else {
+          sendCommand(cmd, {}, formatLabel(cmd), btn);
+        }
+      });
+    });
+
+    // Charge limit & AC amps
+    $('charge-limit-slider').addEventListener('input', (e) => {
+      $('charge-limit-value').textContent = `${e.target.value}%`;
+    });
+    $('apply-charge-limit-btn').addEventListener('click', () => {
+      const val = Number($('charge-limit-slider').value);
+      sendCommand('set_charge_limit', { limitPercent: val }, `Charge limit set to ${val}%`);
+    });
+
+    $('ac-amps-slider').addEventListener('input', (e) => {
+      $('ac-amps-value').textContent = `${e.target.value} A`;
+    });
+    $('apply-ac-amps-btn').addEventListener('click', () => {
+      const amps = Number($('ac-amps-slider').value);
+      sendCommand('set_ac_current_limit', { amps }, `AC current limit set to ${amps} A`);
+    });
+
+    // Schedule
+    $('schedule-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      sendCommand(
+        'set_charging_schedule',
+        {
+          scheduleOn: $('sched-enabled').checked,
+          startTime: $('sched-start').value || '22:00',
+          endTime: $('sched-end').value || '06:00',
+          weekdayOn: $('sched-weekday').checked,
+        },
+        'Charging schedule updated'
+      );
+    });
+
+    // Extras loaders
+    $('load-extras-btn-1').addEventListener('click', loadExtras);
+    $('load-cdrs-btn').addEventListener('click', loadExtras);
+    $('load-ota-btn').addEventListener('click', loadExtras);
+
+    // Snapshots
+    $('save-snapshot-btn').addEventListener('click', saveCurrentSnapshot);
+    $('export-snapshots-btn').addEventListener('click', exportSnapshotsCsv);
+
+    // Climate stepper
+    $('temp-down-btn').addEventListener('click', () => {
+      state.targetTempC = Math.max(15, Number((state.targetTempC - 0.5).toFixed(1)));
+      renderTargetTemp();
+    });
+    $('temp-up-btn').addEventListener('click', () => {
+      state.targetTempC = Math.min(30, Number((state.targetTempC + 0.5).toFixed(1)));
+      renderTargetTemp();
+    });
+    $('climate-precon-btn').addEventListener('click', () => {
+      sendCommand('climate_on', { tempC: state.targetTempC }, 'Cabin preconditioning started');
+    });
+    $('climate-keep-btn').addEventListener('click', () => {
+      sendCommand('climate_keep', { tempC: state.targetTempC }, 'Keep Climate enabled');
+    });
+
+    // Steering heater
+    document.querySelectorAll('[data-steer]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const level = Number(btn.dataset.steer);
+        sendCommand('steering_heater', { level }, `Steering wheel heater: ${['Off', 'Low', 'Med', 'High'][level]}`);
+      });
+    });
+
+    // Seats cycle
+    const SEAT_CYCLE = ['off', 'low', 'medium', 'high'];
+    document.querySelectorAll('[data-seat]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const seatKey = btn.dataset.seat;
+        const lblEl = $(`seat-${seatKey}`);
+        const cur = (lblEl ? lblEl.textContent : 'Off').toLowerCase();
+        const normCur = cur === 'med' ? 'medium' : cur;
+        const next = SEAT_CYCLE[(SEAT_CYCLE.indexOf(normCur) + 1) % SEAT_CYCLE.length];
+        sendCommand('seat_climate', { [seatKey]: next }, `Seat climate updated (${next})`);
+      });
+    });
+
+    // Ride height
+    document.querySelectorAll('[data-ride]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const level = btn.dataset.ride;
+        sendCommand('ride_height', { level }, `Ride height set to ${formatLabel(level)}`);
+      });
+    });
+
+    // Share Trip & Favorites
+    $('share-trip-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      sendDestinationToCar($('trip-query').value);
+    });
+    $('save-fav-trip-btn').addEventListener('click', () => {
+      const q = $('trip-query').value.trim();
+      if (!q) {
+        showToast('Enter an address or coordinates first', 'error');
+        return;
+      }
+      const favs = getFavTrips();
+      favs.unshift({ label: q.slice(0, 28), query: q });
+      localStorage.setItem(STORAGE_KEYS.favTrips, JSON.stringify(favs.slice(0, 12)));
+      renderFavTrips();
+      showToast('Saved favorite destination', 'success');
+    });
+
+    // VIN reveal & Raw JSON filter/copy
+    $('reveal-vin-btn').addEventListener('click', () => {
+      state.vinRevealed = !state.vinRevealed;
+      renderAll();
+    });
+    $('raw-filter-input').addEventListener('input', renderRawJson);
+    $('copy-raw-btn').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText($('raw-json-pre').textContent);
+        showToast('Copied redacted JSON to clipboard', 'success');
+      } catch {
+        showToast('Copy failed — select text manually', 'error');
+      }
+    });
+
+    // Preferences & Logout
+    $('pref-auto-refresh').addEventListener('change', (e) => {
+      state.prefs.autoRefresh = e.target.checked;
+      savePrefs();
+      syncAutoRefresh();
+    });
+    $('pref-auto-wake').addEventListener('change', (e) => {
+      state.prefs.autoWake = e.target.checked;
+      savePrefs();
+    });
+    $('save-api-url-btn').addEventListener('click', () => {
+      state.prefs.customApiUrl = $('pref-api-url').value.trim();
+      savePrefs();
+      showToast('Saved custom API endpoint', 'success');
+    });
+    $('logout-btn').addEventListener('click', () => {
+      signOut();
+      showToast('Signed out', 'info');
+    });
+  }
+
+  async function tryRestoreSession() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.session) || 'null');
+      if (!saved || !saved.refreshToken) return;
+      state.region = saved.region || 'us';
+      state.session = {
+        idToken: saved.idToken || '',
+        refreshToken: saved.refreshToken,
+        expiryTimeSec: saved.expiryTimeSec || 0,
+      };
+      state.userProfile = saved.userProfile || null;
+      const data = await apiPost('/api/refresh', {
+        idToken: state.session.idToken,
+        refreshToken: state.session.refreshToken,
+        expiryTimeSec: state.session.expiryTimeSec,
+        region: state.region,
+      });
+      if (data.session) {
+        state.session = data.session;
+        persistSessionIfAllowed();
+      }
+      if (Array.isArray(data.vehicles) && data.vehicles.length) {
+        state.vehicles = data.vehicles;
+        state.rawRedacted = data.rawRedacted;
+        enterMainView();
+      }
+    } catch {
+      clearSavedSession();
+      state.session = null;
+    }
+  }
+
+  function init() {
+    loadPrefs();
+    bindEvents();
+    tryRestoreSession();
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+})();

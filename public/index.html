@@ -1,0 +1,923 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0d10" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Gravity" />
+    <meta
+      name="description"
+      content="Lucid Gravity companion app featuring real-world estimated range in miles, battery pack telemetry, charging controls, climate, air suspension, and Halo security."
+    />
+    <title>Gravity — Lucid Companion</title>
+    <link rel="manifest" href="./manifest.json" />
+    <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
+    <link rel="apple-touch-icon" href="./assets/icon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div id="app" class="app-shell">
+      <!-- Sign-In View -->
+      <section id="auth-view" class="auth-screen" aria-label="Sign in to Lucid Motors">
+        <div class="auth-backdrop">
+          <img
+            src="./assets/gravity-hero.jpg"
+            alt="Lucid Gravity electric SUV"
+            class="auth-hero-img"
+          />
+          <div class="auth-hero-fade"></div>
+        </div>
+
+        <div class="auth-content">
+          <header class="auth-brand">
+            <span class="brand-wordmark">LUCID</span>
+            <span class="brand-divider"></span>
+            <span class="brand-sub">GRAVITY COMPANION</span>
+          </header>
+
+          <div class="auth-card">
+            <h1>Your Gravity, unfiltered.</h1>
+            <p class="auth-lead">
+              View real-world estimated range in miles, battery pack health, cell temperatures,
+              charging schedules, air suspension, and full remote controls.
+            </p>
+
+            <form id="login-form" class="auth-form" autocomplete="on">
+              <div class="field-group">
+                <label for="login-email">Lucid Account Email</label>
+                <input
+                  id="login-email"
+                  name="email"
+                  type="email"
+                  required
+                  autocomplete="username"
+                  placeholder="you@example.com"
+                />
+              </div>
+
+              <div class="field-group">
+                <label for="login-password">Password</label>
+                <div class="password-wrap">
+                  <input
+                    id="login-password"
+                    name="password"
+                    type="password"
+                    required
+                    autocomplete="current-password"
+                    placeholder="Enter your Lucid password"
+                  />
+                  <button
+                    type="button"
+                    id="toggle-password-btn"
+                    class="ghost-icon-btn"
+                    aria-label="Show password"
+                  >
+                    Show
+                  </button>
+                </div>
+              </div>
+
+              <div class="field-row">
+                <div class="field-group">
+                  <label for="login-region">Region</label>
+                  <select id="login-region" name="region">
+                    <option value="us" selected>United States / Canada</option>
+                    <option value="eu">Europe</option>
+                    <option value="sa">Saudi Arabia</option>
+                    <option value="me">Middle East</option>
+                  </select>
+                </div>
+              </div>
+
+              <label class="checkbox-row">
+                <input id="remember-session" type="checkbox" checked />
+                <span>Stay signed in on this device (stores refresh token locally, never your password)</span>
+              </label>
+
+              <div id="login-error" class="inline-alert" role="alert" hidden></div>
+
+              <button id="login-submit-btn" type="submit" class="btn btn-primary btn-full">
+                Sign In to Lucid
+              </button>
+            </form>
+
+            <div class="auth-divider"><span>or</span></div>
+
+            <button id="demo-mode-btn" type="button" class="btn btn-secondary btn-full">
+              Preview with Sample Gravity Data
+            </button>
+
+            <p class="auth-footnote">
+              Credentials are forwarded directly to Lucid's API over TLS and are never stored on any server.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Main Companion Shell -->
+      <div id="main-view" class="main-layout" hidden>
+        <header class="top-bar">
+          <div class="top-bar-left">
+            <div class="vehicle-identity">
+              <div class="vehicle-title-row">
+                <h1 id="vehicle-name">Lucid Gravity</h1>
+                <span id="demo-pill" class="demo-tag" hidden>PREVIEW</span>
+              </div>
+              <div class="vehicle-meta-row">
+                <span id="vehicle-subtitle">Grand Touring</span>
+                <span class="dot-sep">&middot;</span>
+                <span id="power-state-label">Parked</span>
+                <span class="dot-sep">&middot;</span>
+                <span id="last-updated-label">Just now</span>
+              </div>
+            </div>
+            <select id="vehicle-select" class="vehicle-switcher" aria-label="Switch vehicle" hidden></select>
+          </div>
+
+          <div class="top-bar-actions">
+            <div class="unit-toggle" role="group" aria-label="Distance units">
+              <button id="unit-mi-btn" type="button" class="unit-btn active" data-unit="mi">mi</button>
+              <button id="unit-km-btn" type="button" class="unit-btn" data-unit="km">km</button>
+            </div>
+            <button id="refresh-btn" type="button" class="btn btn-subtle" aria-label="Refresh vehicle data">
+              <span class="refresh-icon" aria-hidden="true">&#8635;</span>
+              <span class="refresh-text">Refresh</span>
+            </button>
+            <button id="sign-in-live-btn" type="button" class="btn btn-primary btn-sm" hidden>
+              Sign In Live
+            </button>
+          </div>
+        </header>
+
+        <nav class="desktop-nav" aria-label="Primary navigation">
+          <button type="button" class="nav-item active" data-tab="overview">Overview</button>
+          <button type="button" class="nav-item" data-tab="charge">Battery &amp; Charge</button>
+          <button type="button" class="nav-item" data-tab="climate">Climate</button>
+          <button type="button" class="nav-item" data-tab="control">Control &amp; Nav</button>
+          <button type="button" class="nav-item" data-tab="inspect">Specs &amp; API</button>
+        </nav>
+
+        <main class="tab-stage">
+          <!-- TAB 1: OVERVIEW -->
+          <section id="tab-overview" class="tab-panel active" aria-label="Vehicle overview">
+            <div class="hero-stage">
+              <div class="hero-visual-col">
+                <div class="hero-car-frame">
+                  <img
+                    src="./assets/gravity-hero.jpg"
+                    alt="Lucid Gravity"
+                    class="hero-car-img"
+                  />
+                  <div class="hero-car-overlay">
+                    <span id="hero-lock-badge" class="status-chip">Locked</span>
+                    <span id="hero-charge-badge" class="status-chip chip-accent" hidden>Charging</span>
+                    <span id="hero-climate-badge" class="status-chip chip-accent" hidden>Climate Active</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="hero-range-col">
+                <div class="range-primary-block">
+                  <div class="eyebrow-row">
+                    <span class="eyebrow">ESTIMATED RANGE</span>
+                    <span id="range-source-note" class="source-caption">rangeProjection.estimatedRange</span>
+                  </div>
+                  <div class="hero-number-line">
+                    <span id="hero-estimated-range" class="hero-number">--</span>
+                    <span class="hero-unit" data-dist-unit>mi</span>
+                  </div>
+                  <p id="range-comparison-line" class="range-subline">
+                    EPA rated: <strong id="hero-epa-range">--</strong> <span data-dist-unit>mi</span>
+                    <span id="range-delta-badge" class="delta-inline"></span>
+                  </p>
+                </div>
+
+                <div class="soc-meter-block">
+                  <div class="soc-header">
+                    <div class="soc-pct-wrap">
+                      <span id="hero-soc-pct" class="mono-strong">--%</span>
+                      <span class="muted-label">State of Charge</span>
+                    </div>
+                    <div class="soc-kwh-wrap">
+                      <span id="hero-kwh-ratio" class="mono-strong">-- / -- kWh</span>
+                      <span class="muted-label">Usable / Pack Capacity</span>
+                    </div>
+                  </div>
+                  <div class="soc-track" role="progressbar" aria-label="Battery charge level">
+                    <div id="soc-fill" class="soc-fill" style="width: 0%"></div>
+                    <div id="soc-limit-marker" class="soc-limit-marker" style="left: 80%" title="Charge limit"></div>
+                  </div>
+                  <div class="soc-metrics-row">
+                    <div class="mini-metric">
+                      <span class="mini-label">At 100% Est.</span>
+                      <span id="hero-full-est" class="mini-val">--</span>
+                    </div>
+                    <div class="mini-metric">
+                      <span class="mini-label">Implied Eff.</span>
+                      <span id="hero-eff" class="mini-val">--</span>
+                    </div>
+                    <div class="mini-metric">
+                      <span class="mini-label">Cold Reserve</span>
+                      <span id="hero-unavail-range" class="mini-val">--</span>
+                    </div>
+                    <div class="mini-metric">
+                      <span class="mini-label">Charge Limit</span>
+                      <span id="hero-limit-pct" class="mini-val">--%</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div id="range-projection-extras-box" class="projection-extras" hidden>
+                  <div class="eyebrow">ALL RANGE PROJECTION FIELDS</div>
+                  <div id="range-projection-extras-grid" class="extras-kv-grid"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Quick Actions -->
+            <section class="panel-section">
+              <div class="section-head">
+                <h2>Quick Actions</h2>
+                <span class="section-note">Direct vehicle commands</span>
+              </div>
+              <div class="quick-actions-grid">
+                <button type="button" class="action-tile" data-cmd="toggle_lock" id="btn-toggle-lock">
+                  <span class="action-icon" aria-hidden="true">&#128274;</span>
+                  <span class="action-title" id="lbl-toggle-lock">Lock</span>
+                  <span class="action-sub" id="sub-toggle-lock">Doors</span>
+                </button>
+                <button type="button" class="action-tile" data-cmd="toggle_climate" id="btn-toggle-climate">
+                  <span class="action-icon" aria-hidden="true">&#10052;</span>
+                  <span class="action-title" id="lbl-toggle-climate">Climate</span>
+                  <span class="action-sub" id="sub-toggle-climate">Off</span>
+                </button>
+                <button type="button" class="action-tile" data-cmd="toggle_frunk" id="btn-toggle-frunk">
+                  <span class="action-icon" aria-hidden="true">&#8679;</span>
+                  <span class="action-title" id="lbl-toggle-frunk">Frunk</span>
+                  <span class="action-sub" id="sub-toggle-frunk">Closed</span>
+                </button>
+                <button type="button" class="action-tile" data-cmd="toggle_trunk" id="btn-toggle-trunk">
+                  <span class="action-icon" aria-hidden="true">&#8681;</span>
+                  <span class="action-title" id="lbl-toggle-trunk">Trunk</span>
+                  <span class="action-sub" id="sub-toggle-trunk">Closed</span>
+                </button>
+                <button type="button" class="action-tile" data-cmd="toggle_charge_port" id="btn-toggle-port">
+                  <span class="action-icon" aria-hidden="true">&#9889;</span>
+                  <span class="action-title" id="lbl-toggle-port">Charge Port</span>
+                  <span class="action-sub" id="sub-toggle-port">Closed</span>
+                </button>
+                <button type="button" class="action-tile" data-cmd="lights_flash">
+                  <span class="action-icon" aria-hidden="true">&#9728;</span>
+                  <span class="action-title">Flash</span>
+                  <span class="action-sub">Lights</span>
+                </button>
+                <button type="button" class="action-tile" data-cmd="honk">
+                  <span class="action-icon" aria-hidden="true">&#128266;</span>
+                  <span class="action-title">Honk</span>
+                  <span class="action-sub">Horn</span>
+                </button>
+                <button type="button" class="action-tile" data-cmd="wakeup">
+                  <span class="action-icon" aria-hidden="true">&#9211;</span>
+                  <span class="action-title">Wake</span>
+                  <span class="action-sub" id="sub-wake">Vehicle</span>
+                </button>
+              </div>
+            </section>
+
+            <!-- Telemetry Summary Row -->
+            <div class="two-col-grid">
+              <section class="surface-card">
+                <div class="section-head">
+                  <h2>Cabin &amp; Closures</h2>
+                  <span id="cabin-temps-summary" class="mono-muted">-- / --</span>
+                </div>
+                <div class="kv-list">
+                  <div class="kv-row">
+                    <span>Interior / Exterior</span>
+                    <strong id="ov-temps">--</strong>
+                  </div>
+                  <div class="kv-row">
+                    <span>Doors</span>
+                    <strong id="ov-doors">All Closed</strong>
+                  </div>
+                  <div class="kv-row">
+                    <span>Windows</span>
+                    <strong id="ov-windows">Closed</strong>
+                  </div>
+                  <div class="kv-row">
+                    <span>Ride Height</span>
+                    <strong id="ov-ride-height">Standard</strong>
+                  </div>
+                  <div class="kv-row">
+                    <span>Halo / Sentry</span>
+                    <strong id="ov-sentry">--</strong>
+                  </div>
+                  <div class="kv-row">
+                    <span>Odometer</span>
+                    <strong id="ov-odometer" class="mono">--</strong>
+                  </div>
+                </div>
+              </section>
+
+              <section class="surface-card">
+                <div class="section-head">
+                  <h2>Tire Pressures</h2>
+                  <span class="section-note" id="tire-unit-note">PSI (live when driving/awake)</span>
+                </div>
+                <div class="tire-grid">
+                  <div class="tire-box" id="tire-fl">
+                    <span class="tire-pos">Front Left</span>
+                    <strong class="tire-val">--</strong>
+                    <span class="tire-status">OK</span>
+                  </div>
+                  <div class="tire-box" id="tire-fr">
+                    <span class="tire-pos">Front Right</span>
+                    <strong class="tire-val">--</strong>
+                    <span class="tire-status">OK</span>
+                  </div>
+                  <div class="tire-box" id="tire-rl">
+                    <span class="tire-pos">Rear Left</span>
+                    <strong class="tire-val">--</strong>
+                    <span class="tire-status">OK</span>
+                  </div>
+                  <div class="tire-box" id="tire-rr">
+                    <span class="tire-pos">Rear Right</span>
+                    <strong class="tire-val">--</strong>
+                    <span class="tire-status">OK</span>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </section>
+
+          <!-- TAB 2: BATTERY & CHARGING -->
+          <section id="tab-charge" class="tab-panel" aria-label="Battery and charging">
+            <div class="two-col-grid">
+              <section class="surface-card">
+                <div class="section-head">
+                  <h2>Charging Cockpit</h2>
+                  <span id="chg-state-badge" class="status-chip">Not Connected</span>
+                </div>
+
+                <div class="charge-stats-grid">
+                  <div class="stat-cell">
+                    <span class="stat-label">Power</span>
+                    <strong id="chg-rate-kw" class="mono-lg">0.0 kW</strong>
+                  </div>
+                  <div class="stat-cell">
+                    <span class="stat-label">Speed</span>
+                    <strong id="chg-rate-mph" class="mono-lg">0 mi/hr</strong>
+                  </div>
+                  <div class="stat-cell">
+                    <span class="stat-label">Time Left</span>
+                    <strong id="chg-time-left" class="mono-lg">--</strong>
+                  </div>
+                  <div class="stat-cell">
+                    <span class="stat-label">Session Added</span>
+                    <strong id="chg-session-added" class="mono-lg">--</strong>
+                  </div>
+                </div>
+
+                <div class="control-block">
+                  <div class="control-label-row">
+                    <label for="charge-limit-slider">Charge Limit Target</label>
+                    <strong id="charge-limit-value" class="mono">80%</strong>
+                  </div>
+                  <input id="charge-limit-slider" type="range" min="50" max="100" step="1" value="80" />
+                  <div class="btn-row">
+                    <button type="button" id="apply-charge-limit-btn" class="btn btn-primary btn-sm">
+                      Apply Limit
+                    </button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-cmd="charge_start">
+                      Start Charging
+                    </button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-cmd="charge_stop">
+                      Stop Charging
+                    </button>
+                  </div>
+                </div>
+
+                <div class="control-block">
+                  <div class="control-label-row">
+                    <label for="ac-amps-slider">AC Current Limit</label>
+                    <strong id="ac-amps-value" class="mono">48 A</strong>
+                  </div>
+                  <input id="ac-amps-slider" type="range" min="6" max="80" step="1" value="48" />
+                  <div class="btn-row">
+                    <button type="button" id="apply-ac-amps-btn" class="btn btn-secondary btn-sm">
+                      Set AC Amps
+                    </button>
+                    <span id="ac-amps-note" class="section-note">Active: -- A</span>
+                  </div>
+                </div>
+              </section>
+
+              <section class="surface-card">
+                <div class="section-head">
+                  <h2>Pack Health &amp; Thermal</h2>
+                  <span id="bat-precon-badge" class="status-chip">Precon Off</span>
+                </div>
+
+                <div class="kv-list">
+                  <div class="kv-row">
+                    <span>Usable Energy</span>
+                    <strong id="bat-kwhr" class="mono">-- kWh</strong>
+                  </div>
+                  <div class="kv-row">
+                    <span>Pack Capacity (Reported)</span>
+                    <strong id="bat-capacity" class="mono">-- kWh</strong>
+                  </div>
+                  <div class="kv-row">
+                    <span>Cell Temp (Min / Max)</span>
+                    <strong id="bat-cell-temps" class="mono">--</strong>
+                  </div>
+                  <div class="kv-row">
+                    <span>Battery Preconditioning</span>
+                    <strong id="bat-precon-detail">Off</strong>
+                  </div>
+                  <div class="kv-row">
+                    <span>Cell / Pack Type</span>
+                    <strong id="bat-chemistry">--</strong>
+                  </div>
+                  <div class="kv-row">
+                    <span>BMU Firmware</span>
+                    <strong id="bat-bmu" class="mono">--</strong>
+                  </div>
+                </div>
+
+                <div class="btn-row spaced-top">
+                  <button type="button" class="btn btn-primary btn-sm" data-cmd="battery_precon_on">
+                    Precondition Battery
+                  </button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-cmd="battery_precon_off">
+                    Stop Precon
+                  </button>
+                </div>
+              </section>
+            </div>
+
+            <!-- Schedule & Snapshot History -->
+            <div class="two-col-grid">
+              <section class="surface-card">
+                <div class="section-head">
+                  <h2>Charging Schedule</h2>
+                  <button type="button" id="load-extras-btn-1" class="btn btn-subtle btn-xs">
+                    Sync Schedule
+                  </button>
+                </div>
+                <form id="schedule-form" class="schedule-form">
+                  <label class="checkbox-row">
+                    <input id="sched-enabled" type="checkbox" />
+                    <span>Enable scheduled charging</span>
+                  </label>
+                  <div class="field-row two-up">
+                    <div class="field-group">
+                      <label for="sched-start">Start Time</label>
+                      <input id="sched-start" type="time" value="22:00" />
+                    </div>
+                    <div class="field-group">
+                      <label for="sched-end">End Time</label>
+                      <input id="sched-end" type="time" value="06:00" />
+                    </div>
+                  </div>
+                  <label class="checkbox-row">
+                    <input id="sched-weekday" type="checkbox" />
+                    <span>Weekdays only</span>
+                  </label>
+                  <button type="submit" class="btn btn-secondary btn-sm">Update Schedule</button>
+                </form>
+              </section>
+
+              <section class="surface-card">
+                <div class="section-head">
+                  <h2>Range &amp; Capacity Log</h2>
+                  <div class="btn-row compact">
+                    <button type="button" id="save-snapshot-btn" class="btn btn-primary btn-xs">
+                      Save Snapshot
+                    </button>
+                    <button type="button" id="export-snapshots-btn" class="btn btn-subtle btn-xs">
+                      Export CSV
+                    </button>
+                  </div>
+                </div>
+                <p class="section-note">
+                  Track real-world estimated range vs. pack capacity over time on this device.
+                </p>
+                <div id="snapshot-chart-wrap" class="sparkline-wrap"></div>
+                <div id="snapshot-list" class="snapshot-list"></div>
+              </section>
+            </div>
+
+            <!-- Charging Detail Records -->
+            <section class="surface-card">
+              <div class="section-head">
+                <h2>Public Charging History (CDRs)</h2>
+                <button type="button" id="load-cdrs-btn" class="btn btn-subtle btn-xs">Load Records</button>
+              </div>
+              <div id="cdr-list" class="record-list">
+                <p class="muted-empty">Click "Load Records" to fetch your Lucid charging account history.</p>
+              </div>
+            </section>
+          </section>
+
+          <!-- TAB 3: CLIMATE -->
+          <section id="tab-climate" class="tab-panel" aria-label="Climate and cabin comfort">
+            <div class="two-col-grid">
+              <section class="surface-card">
+                <div class="section-head">
+                  <h2>Cabin Climate</h2>
+                  <span id="hvac-power-badge" class="status-chip">Off</span>
+                </div>
+
+                <div class="temp-dial-box">
+                  <div class="temp-readings">
+                    <div>
+                      <span class="mini-label">Cabin Now</span>
+                      <strong id="clim-interior" class="mono-lg">--</strong>
+                    </div>
+                    <div>
+                      <span class="mini-label">Outside</span>
+                      <strong id="clim-exterior" class="mono-lg">--</strong>
+                    </div>
+                  </div>
+
+                  <div class="temp-stepper">
+                    <button type="button" id="temp-down-btn" class="stepper-btn" aria-label="Decrease target temperature">&minus;</button>
+                    <div class="temp-target-display">
+                      <span class="mini-label">Target</span>
+                      <strong id="target-temp-display" class="hero-number-sm">70&deg;F</strong>
+                    </div>
+                    <button type="button" id="temp-up-btn" class="stepper-btn" aria-label="Increase target temperature">+</button>
+                  </div>
+
+                  <div class="btn-row center">
+                    <button type="button" id="climate-precon-btn" class="btn btn-primary btn-sm">
+                      Precondition
+                    </button>
+                    <button type="button" id="climate-keep-btn" class="btn btn-secondary btn-sm">
+                      Keep Temp
+                    </button>
+                    <button type="button" class="btn btn-subtle btn-sm" data-cmd="climate_off">
+                      Turn Off
+                    </button>
+                  </div>
+                </div>
+
+                <div class="toggle-grid">
+                  <button type="button" class="toggle-card" id="btn-defrost" data-cmd="toggle_defrost">
+                    <span>Defrost</span>
+                    <strong id="lbl-defrost">Off</strong>
+                  </button>
+                  <button type="button" class="toggle-card" id="btn-max-ac" data-cmd="toggle_max_ac">
+                    <span>Max A/C</span>
+                    <strong id="lbl-max-ac">Off</strong>
+                  </button>
+                  <button type="button" class="toggle-card" id="btn-creature" data-cmd="toggle_creature">
+                    <span>Creature Comfort</span>
+                    <strong id="lbl-creature">Off</strong>
+                  </button>
+                </div>
+
+                <div class="control-block">
+                  <div class="control-label-row">
+                    <span>Heated Steering Wheel</span>
+                    <strong id="steering-level-lbl">Off</strong>
+                  </div>
+                  <div class="segmented" role="group" aria-label="Steering wheel heater level">
+                    <button type="button" class="seg-btn" data-steer="0">Off</button>
+                    <button type="button" class="seg-btn" data-steer="1">Low</button>
+                    <button type="button" class="seg-btn" data-steer="2">Med</button>
+                    <button type="button" class="seg-btn" data-steer="3">High</button>
+                  </div>
+                </div>
+              </section>
+
+              <section class="surface-card">
+                <div class="section-head">
+                  <h2>Seat Heating &amp; Ventilation</h2>
+                  <span class="section-note">Tap to cycle Off / Low / Med / High</span>
+                </div>
+
+                <div class="seat-group">
+                  <h3 class="subhead">Front Row</h3>
+                  <div class="seat-row">
+                    <div class="seat-card">
+                      <span class="seat-name">Driver</span>
+                      <div class="seat-actions">
+                        <button type="button" class="seat-btn" data-seat="driverHeat">
+                          Heat: <strong id="seat-driverHeat">Off</strong>
+                        </button>
+                        <button type="button" class="seat-btn" data-seat="driverVent">
+                          Vent: <strong id="seat-driverVent">Off</strong>
+                        </button>
+                      </div>
+                    </div>
+                    <div class="seat-card">
+                      <span class="seat-name">Passenger</span>
+                      <div class="seat-actions">
+                        <button type="button" class="seat-btn" data-seat="passengerHeat">
+                          Heat: <strong id="seat-passengerHeat">Off</strong>
+                        </button>
+                        <button type="button" class="seat-btn" data-seat="passengerVent">
+                          Vent: <strong id="seat-passengerVent">Off</strong>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="seat-group">
+                  <h3 class="subhead">Second Row Heated Seats</h3>
+                  <div class="seat-row three-up">
+                    <button type="button" class="seat-btn" data-seat="rearLeftHeat">
+                      Left<br /><strong id="seat-rearLeftHeat">Off</strong>
+                    </button>
+                    <button type="button" class="seat-btn" data-seat="rearCenterHeat">
+                      Center<br /><strong id="seat-rearCenterHeat">Off</strong>
+                    </button>
+                    <button type="button" class="seat-btn" data-seat="rearRightHeat">
+                      Right<br /><strong id="seat-rearRightHeat">Off</strong>
+                    </button>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </section>
+
+          <!-- TAB 4: CONTROL, SUSPENSION, SECURITY & NAV -->
+          <section id="tab-control" class="tab-panel" aria-label="Vehicle controls, security, and navigation">
+            <div class="two-col-grid">
+              <section class="surface-card">
+                <div class="section-head">
+                  <h2>Gravity Air Suspension</h2>
+                  <span id="ride-height-badge" class="status-chip">Standard</span>
+                </div>
+                <p class="section-note">
+                  Requires vehicle awake and stationary (not charging or towing).
+                </p>
+                <div class="segmented five-up" role="group" aria-label="Ride height level">
+                  <button type="button" class="seg-btn" data-ride="lowest">Lowest</button>
+                  <button type="button" class="seg-btn" data-ride="low">Low</button>
+                  <button type="button" class="seg-btn" data-ride="standard">Standard</button>
+                  <button type="button" class="seg-btn" data-ride="high">High</button>
+                  <button type="button" class="seg-btn" data-ride="highest">Highest</button>
+                </div>
+
+                <div class="divider-line"></div>
+
+                <div class="section-head">
+                  <h2>Windows &amp; Access</h2>
+                </div>
+                <div class="btn-row wrap">
+                  <button type="button" class="btn btn-secondary btn-sm" data-cmd="windows_vent">
+                    Vent All Windows
+                  </button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-cmd="windows_close">
+                    Close All Windows
+                  </button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-keyless" data-cmd="toggle_keyless">
+                    Keyless Driving: <strong id="lbl-keyless">Off</strong>
+                  </button>
+                </div>
+                <div class="kv-list spaced-top">
+                  <div class="kv-row">
+                    <span>Walkaway Lock</span>
+                    <strong id="ctrl-walkaway">--</strong>
+                  </div>
+                  <div class="kv-row">
+                    <span>Keyfob Battery</span>
+                    <strong id="ctrl-keyfob">--</strong>
+                  </div>
+                  <div class="kv-row">
+                    <span>Mirrors</span>
+                    <strong id="ctrl-mirrors">--</strong>
+                  </div>
+                </div>
+              </section>
+
+              <section class="surface-card">
+                <div class="section-head">
+                  <h2>Halo / Sentry Security</h2>
+                  <span id="sentry-status-badge" class="status-chip">Idle</span>
+                </div>
+                <div class="kv-list">
+                  <div class="kv-row">
+                    <span>Threat Level</span>
+                    <strong id="sentry-threat">--</strong>
+                  </div>
+                  <div class="kv-row">
+                    <span>USB Drive</span>
+                    <strong id="sentry-usb">--</strong>
+                  </div>
+                  <div class="kv-row">
+                    <span>Daily Range Cost</span>
+                    <strong id="sentry-cost" class="mono">--</strong>
+                  </div>
+                  <div class="kv-row">
+                    <span>Inactive Reasons</span>
+                    <strong id="sentry-reasons">None</strong>
+                  </div>
+                </div>
+                <div class="btn-row wrap spaced-top">
+                  <button type="button" class="btn btn-primary btn-sm" data-cmd="sentry_on">
+                    Enable Halo
+                  </button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-cmd="sentry_off">
+                    Disable Halo
+                  </button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-cmd="sentry_deterrence_on">
+                    Enhanced Deterrence On
+                  </button>
+                  <button type="button" class="btn btn-subtle btn-sm" data-cmd="sentry_alarm_off">
+                    Silence Alarm
+                  </button>
+                </div>
+              </section>
+            </div>
+
+            <!-- Location & Send to Car Nav -->
+            <section class="surface-card">
+              <div class="section-head">
+                <h2>Location &amp; Send Destination to Gravity</h2>
+                <div class="btn-row compact">
+                  <a id="open-apple-maps" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-subtle btn-xs">
+                    Apple Maps
+                  </a>
+                  <a id="open-google-maps" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-subtle btn-xs">
+                    Google Maps
+                  </a>
+                </div>
+              </div>
+
+              <div class="two-col-grid inner-grid">
+                <div>
+                  <div class="kv-list">
+                    <div class="kv-row">
+                      <span>Coordinates</span>
+                      <strong id="gps-coords" class="mono">--</strong>
+                    </div>
+                    <div class="kv-row">
+                      <span>Heading</span>
+                      <strong id="gps-heading" class="mono">--</strong>
+                    </div>
+                    <div class="kv-row">
+                      <span>Elevation</span>
+                      <strong id="gps-elevation" class="mono">--</strong>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <form id="share-trip-form" class="trip-form">
+                    <div class="field-group">
+                      <label for="trip-query">Address, Place, or Lat, Lon</label>
+                      <div class="inline-input-row">
+                        <input
+                          id="trip-query"
+                          type="text"
+                          placeholder="e.g. 1600 Amphitheatre Pkwy or 37.422, -122.084"
+                          required
+                        />
+                        <button type="submit" id="send-trip-btn" class="btn btn-primary btn-sm">
+                          Send to Car
+                        </button>
+                      </div>
+                    </div>
+                    <div class="btn-row compact">
+                      <button type="button" id="save-fav-trip-btn" class="btn btn-subtle btn-xs">
+                        Save as Favorite
+                      </button>
+                    </div>
+                  </form>
+                  <div id="fav-trips-list" class="chip-row spaced-top"></div>
+                </div>
+              </div>
+            </section>
+          </section>
+
+          <!-- TAB 5: SPECS, SOFTWARE & RAW API INSPECTOR -->
+          <section id="tab-inspect" class="tab-panel" aria-label="Vehicle specifications, software, and raw API">
+            <div class="two-col-grid">
+              <section class="surface-card">
+                <div class="section-head">
+                  <h2>Vehicle Specification</h2>
+                  <button type="button" id="reveal-vin-btn" class="btn btn-subtle btn-xs">Reveal VIN</button>
+                </div>
+                <div class="kv-list" id="spec-list"></div>
+              </section>
+
+              <section class="surface-card">
+                <div class="section-head">
+                  <h2>Software &amp; OTA History</h2>
+                  <button type="button" id="load-ota-btn" class="btn btn-subtle btn-xs">Fetch History</button>
+                </div>
+                <div class="kv-list">
+                  <div class="kv-row">
+                    <span>Installed Version</span>
+                    <strong id="sw-installed" class="mono">--</strong>
+                  </div>
+                  <div class="kv-row">
+                    <span>Available Update</span>
+                    <strong id="sw-available">--</strong>
+                  </div>
+                  <div class="kv-row">
+                    <span>Connectivity</span>
+                    <strong id="sw-lte">--</strong>
+                  </div>
+                </div>
+                <div id="doc-links-row" class="btn-row wrap spaced-top"></div>
+                <div id="ota-history-list" class="record-list spaced-top"></div>
+              </section>
+            </div>
+
+            <!-- Raw API Inspector (testmycode.cc equivalent) -->
+            <section class="surface-card">
+              <div class="section-head">
+                <div>
+                  <h2>Raw Telemetry &amp; rangeProjection Inspector</h2>
+                  <p class="section-note">
+                    Sensitive identifiers (VIN, tokens, GPS) are redacted for safe sharing.
+                  </p>
+                </div>
+                <div class="btn-row compact">
+                  <input
+                    id="raw-filter-input"
+                    type="search"
+                    class="compact-search"
+                    placeholder="Filter JSON (e.g. rangeProjection)..."
+                  />
+                  <button type="button" id="copy-raw-btn" class="btn btn-secondary btn-xs">
+                    Copy Redacted JSON
+                  </button>
+                </div>
+              </div>
+              <pre id="raw-json-pre" class="json-pre">No payload loaded yet.</pre>
+            </section>
+
+            <!-- Preferences & Session -->
+            <section class="surface-card">
+              <div class="section-head">
+                <h2>Preferences &amp; Session</h2>
+                <button type="button" id="logout-btn" class="btn btn-danger btn-sm">Sign Out</button>
+              </div>
+              <div class="prefs-grid">
+                <label class="checkbox-row">
+                  <input id="pref-auto-refresh" type="checkbox" />
+                  <span>Auto-refresh every 60 seconds while open</span>
+                </label>
+                <label class="checkbox-row">
+                  <input id="pref-auto-wake" type="checkbox" checked />
+                  <span>Automatically wake vehicle before remote commands</span>
+                </label>
+                <div class="field-group">
+                  <label for="pref-api-url">Custom API Endpoint Override (optional)</label>
+                  <div class="inline-input-row">
+                    <input id="pref-api-url" type="url" placeholder="Default hosted gateway" />
+                    <button type="button" id="save-api-url-btn" class="btn btn-subtle btn-sm">Save</button>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </section>
+        </main>
+
+        <!-- Mobile Bottom Tab Bar -->
+        <nav class="mobile-nav" aria-label="Mobile navigation">
+          <button type="button" class="mobile-nav-btn active" data-tab="overview">
+            <span class="m-icon" aria-hidden="true">&#9673;</span>
+            <span>Overview</span>
+          </button>
+          <button type="button" class="mobile-nav-btn" data-tab="charge">
+            <span class="m-icon" aria-hidden="true">&#9889;</span>
+            <span>Charge</span>
+          </button>
+          <button type="button" class="mobile-nav-btn" data-tab="climate">
+            <span class="m-icon" aria-hidden="true">&#10052;</span>
+            <span>Climate</span>
+          </button>
+          <button type="button" class="mobile-nav-btn" data-tab="control">
+            <span class="m-icon" aria-hidden="true">&#9881;</span>
+            <span>Control</span>
+          </button>
+          <button type="button" class="mobile-nav-btn" data-tab="inspect">
+            <span class="m-icon" aria-hidden="true">&#123;&#125;</span>
+            <span>Specs</span>
+          </button>
+        </nav>
+      </div>
+    </div>
+
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+    <script src="./config.js"></script>
+    <script src="./app.js"></script>
+  </body>
+</html>
