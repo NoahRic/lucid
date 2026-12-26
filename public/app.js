@@ -2005,7 +2005,6 @@ async function runAction(actionName) {
   if (command === "keyless_driving_on") v.system.keylessDriving = "KEYLESS_DRIVING_ON";
   if (command === "keyless_driving_off") v.system.keylessDriving = "KEYLESS_DRIVING_OFF";
   current.lastActionAt = Date.now();
-  current.lastActionLabel = toastBody;
   saveCache(current);
 
   try {
@@ -2102,7 +2101,7 @@ function addActionButton(parentStack, symbolName, fallbackSymbol, label, active,
   btn.addSpacer();
 }
 
-async function buildWidget(v, stale, actionBanner) {
+async function buildWidget(v, stale) {
   const w = new ListWidget();
   w.url = CONFIG.appUrl;
   w.setPadding(12, 14, 12, 14);
@@ -2199,26 +2198,12 @@ async function buildWidget(v, stale, actionBanner) {
 
   left.addSpacer(5);
 
-  // Dynamic Status Line: Action confirmation, live Charging countdown, or Lock + "x in / y out"
+  // Dynamic Status Line: live Charging countdown, or Lock + "x in / y out"
   const statusRow = left.addStack();
   statusRow.layoutHorizontally();
   statusRow.centerAlignContent();
 
-  if (actionBanner) {
-    const okSym = SFSymbol.named("checkmark.circle.fill");
-    if (okSym) {
-      okSym.applyMediumWeight();
-      const okImg = statusRow.addImage(okSym.image);
-      okImg.imageSize = new Size(11, 11);
-      okImg.tintColor = new Color("#63c497");
-      statusRow.addSpacer(4);
-    }
-    const okLine = statusRow.addText(actionBanner);
-    okLine.font = Font.semiboldSystemFont(10.5);
-    okLine.textColor = new Color("#63c497");
-    okLine.lineLimit = 1;
-    okLine.minimumScaleFactor = 0.75;
-  } else if (charging) {
+  if (charging) {
     const boltSym = SFSymbol.named("bolt.fill");
     if (boltSym) {
       boltSym.applyMediumWeight();
@@ -2351,8 +2336,7 @@ if (action) {
   }
 }
 
-const actionBanner = justActed ? (cache.lastActionLabel || null) : null;
-const widget = await buildWidget(cache.vehicle, stale, actionBanner);
+const widget = await buildWidget(cache.vehicle, stale);
 if (justActed) {
   widget.refreshAfterDate = new Date(Date.now() + 1000 * 20);
 }
