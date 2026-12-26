@@ -2351,7 +2351,7 @@ function addActionButton(parentStack, symbolName, fallbackSymbol, label, active,
   btn.addSpacer();
 }
 
-async function buildWidget(v, stale) {
+async function buildWidget(v, stale, updatedAt) {
   const w = new ListWidget();
   w.url = CONFIG.appUrl;
   w.setPadding(12, 14, 12, 14);
@@ -2406,7 +2406,7 @@ async function buildWidget(v, stale) {
   const left = top.addStack();
   left.layoutVertically();
 
-  // Header line: Vehicle Name (+ subtle offline icon if cached)
+  // Header line: Vehicle Name + inline Refresh pill (+ offline icon if cached)
   const headRow = left.addStack();
   headRow.layoutHorizontally();
   headRow.centerAlignContent();
@@ -2415,6 +2415,38 @@ async function buildWidget(v, stale) {
   titleTxt.textColor = dyn("#967236", "#ebd3a8");
   titleTxt.lineLimit = 1;
   titleTxt.minimumScaleFactor = 0.75;
+  headRow.addSpacer(6);
+
+  const refreshBtn = headRow.addStack();
+  refreshBtn.layoutHorizontally();
+  refreshBtn.centerAlignContent();
+  refreshBtn.cornerRadius = 7;
+  refreshBtn.backgroundColor = dyn("#0f172a", "#ffffff", 0.06, 0.12);
+  refreshBtn.borderWidth = 0.75;
+  refreshBtn.borderColor = dyn("#0f172a", "#ffffff", 0.11, 0.18);
+  refreshBtn.setPadding(2, 5, 2, 5);
+  if (typeof refreshBtn.setAction === "function") {
+    refreshBtn.setAction("Refresh", { id: "refresh" });
+  } else {
+    refreshBtn.url = URLScheme.forRunningScript() + "?action=refresh";
+  }
+  const refSym = SFSymbol.named("arrow.clockwise");
+  if (refSym) {
+    refSym.applyMediumWeight();
+    const refImg = refreshBtn.addImage(refSym.image);
+    refImg.imageSize = new Size(9.5, 9.5);
+    refImg.tintColor = dyn("#565e6d", "#cfd5df");
+  }
+  if (updatedAt) {
+    refreshBtn.addSpacer(3);
+    const updDate = refreshBtn.addDate(new Date(updatedAt));
+    updDate.applyTimeStyle();
+    updDate.font = Font.mediumSystemFont(9);
+    updDate.textColor = dyn("#565e6d", "#cfd5df");
+    updDate.lineLimit = 1;
+    updDate.minimumScaleFactor = 0.75;
+  }
+
   if (stale) {
     headRow.addSpacer(5);
     const stSym = SFSymbol.named("icloud.slash");
@@ -2584,7 +2616,15 @@ let cache = loadCache();
 let stale = false;
 let justActed = false;
 
-if (action) {
+if (action === "refresh") {
+  try {
+    cache = await fetchLiveVehicle(cache);
+    cache.lastActionAt = 0;
+    saveCache(cache);
+  } catch (err) {
+    stale = true;
+  }
+} else if (action) {
   try {
     cache = await runAction(action);
     justActed = true;
@@ -2607,7 +2647,7 @@ if (action) {
   }
 }
 
-const widget = await buildWidget(cache.vehicle, stale);
+const widget = await buildWidget(cache.vehicle, stale, cache.updatedAt);
 if (justActed) {
   widget.refreshAfterDate = new Date(Date.now() + 1000 * 20);
 }
