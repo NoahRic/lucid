@@ -470,7 +470,7 @@
         : `0 ${unit}`;
     $('hero-limit-pct').textContent = `${Math.round(limitPct)}%`;
 
-    // Hero overlay badges (Lock + Cabin/Outside Temp + Charging + Climate)
+    // Hero overlay badges
     const locked = isLocked(v.body.doorLocks);
     const hvacActive = isActiveHvac(v.hvac.power);
     const inTemp = fmtTemp(v.cabin.interiorTemp);
@@ -478,14 +478,6 @@
 
     $('hero-lock-badge').textContent = locked ? 'Locked' : 'Unlocked';
     $('hero-lock-badge').className = `status-chip ${locked ? '' : 'chip-warn'}`;
-
-    const heroTempBadge = $('hero-temp-badge');
-    if (inTemp !== '--' || exTemp !== '--') {
-      heroTempBadge.hidden = false;
-      heroTempBadge.textContent = `${inTemp} in \u00B7 ${exTemp} out`;
-    } else {
-      heroTempBadge.hidden = true;
-    }
 
     $('hero-charge-badge').hidden = !chargingNow;
     $('hero-charge-badge').textContent = chargingNow
@@ -522,7 +514,6 @@
     $('sub-wake').textContent = formatPowerState(v.system.powerState);
 
     // Overview Closures & Temps
-    $('cabin-temps-summary').textContent = `${inTemp} in / ${exTemp} out`;
     $('ov-temps').textContent = `${inTemp} cabin \u00B7 ${exTemp} outside`;
 
     const openDoors = [
