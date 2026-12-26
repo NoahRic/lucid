@@ -2006,7 +2006,7 @@ async function runAction(actionName) {
 }
 
 function drawSocBar(pct, limitPct, charging, width) {
-  const w = width || 168;
+  const w = width || 156;
   const h = 7;
   const ctx = new DrawContext();
   ctx.size = new Size(w, h);
@@ -2014,14 +2014,14 @@ function drawSocBar(pct, limitPct, charging, width) {
   ctx.respectScreenScale = true;
 
   const track = new Path();
-  track.addRoundedRect(new Rect(0, 1, w, h - 2), 2.5, 2.5);
+  track.addRoundedRect(new Rect(0, 1, w, h - 2), 3, 3);
   ctx.addPath(track);
   ctx.setFillColor(new Color("#ffffff", 0.14));
   ctx.fillPath();
 
   const fillW = Math.max(4, Math.min(w, (Math.max(0, Math.min(100, Number(pct) || 0)) / 100) * w));
   const fill = new Path();
-  fill.addRoundedRect(new Rect(0, 1, fillW, h - 2), 2.5, 2.5);
+  fill.addRoundedRect(new Rect(0, 1, fillW, h - 2), 3, 3);
   ctx.addPath(fill);
   ctx.setFillColor(new Color(charging ? "#63c497" : "#d9bc8c"));
   ctx.fillPath();
@@ -2029,7 +2029,7 @@ function drawSocBar(pct, limitPct, charging, width) {
   // Only draw the charge-limit tick when the API reports a real cap below 100%
   if (limitPct !== null && limitPct !== undefined && limitPct >= 50 && limitPct < 100) {
     const limX = Math.max(2, Math.min(w - 3, (limitPct / 100) * w));
-    ctx.setFillColor(new Color("#f4f2ee", 0.9));
+    ctx.setFillColor(new Color("#f4f2ee", 0.85));
     ctx.fillRect(new Rect(limX, 0, 1.5, h));
   }
 
@@ -2057,15 +2057,15 @@ function formatEtaShort(mins) {
   return h12 + ":" + m + ampm;
 }
 
-function addActionButton(parentStack, symbolName, fallbackSymbol, active, actionKey) {
+function addActionButton(parentStack, symbolName, fallbackSymbol, label, active, actionKey) {
   const btn = parentStack.addStack();
   btn.layoutHorizontally();
   btn.centerAlignContent();
-  btn.cornerRadius = 12;
-  btn.backgroundColor = active ? new Color("#d9bc8c", 0.24) : new Color("#1a1f29", 0.95);
+  btn.cornerRadius = 11;
+  btn.backgroundColor = active ? new Color("#d9bc8c", 0.22) : new Color("#1a1f29", 0.95);
   btn.borderWidth = 1;
-  btn.borderColor = active ? new Color("#d9bc8c", 0.62) : new Color("#f4f2ee", 0.12);
-  btn.setPadding(6, 12, 6, 12);
+  btn.borderColor = active ? new Color("#d9bc8c", 0.55) : new Color("#f4f2ee", 0.10);
+  btn.setPadding(7, 6, 7, 6);
   btn.size = new Size(0, 34);
   btn.url = URLScheme.forRunningScript() + "?action=" + encodeURIComponent(actionKey);
 
@@ -2074,16 +2074,22 @@ function addActionButton(parentStack, symbolName, fallbackSymbol, active, action
   if (sym) {
     sym.applyMediumWeight();
     const img = btn.addImage(sym.image);
-    img.imageSize = new Size(18, 18);
+    img.imageSize = new Size(14, 14);
     img.tintColor = active ? new Color("#ebd3a8") : new Color("#f4f2ee");
+    btn.addSpacer(4);
   }
+  const txt = btn.addText(label);
+  txt.font = Font.semiboldSystemFont(11.5);
+  txt.textColor = active ? new Color("#ebd3a8") : new Color("#f4f2ee");
+  txt.lineLimit = 1;
+  txt.minimumScaleFactor = 0.75;
   btn.addSpacer();
 }
 
 async function buildWidget(v, stale) {
   const w = new ListWidget();
   w.url = CONFIG.appUrl;
-  w.setPadding(11, 14, 11, 14);
+  w.setPadding(12, 14, 12, 14);
   w.refreshAfterDate = new Date(Date.now() + 1000 * 60 * 10);
 
   const grad = new LinearGradient();
@@ -2121,7 +2127,7 @@ async function buildWidget(v, stale) {
   // TOP ROW: Telemetry (left) + Gravity photo (right)
   const top = w.addStack();
   top.layoutHorizontally();
-  top.centerAlignContent();
+  top.topAlignContent();
 
   const left = top.addStack();
   left.layoutVertically();
@@ -2131,7 +2137,7 @@ async function buildWidget(v, stale) {
   headRow.layoutHorizontally();
   headRow.centerAlignContent();
   const titleTxt = headRow.addText(((v.config && v.config.nickname) || "Gravity").toUpperCase());
-  titleTxt.font = Font.boldSystemFont(10);
+  titleTxt.font = Font.boldSystemFont(10.5);
   titleTxt.textColor = new Color("#d9bc8c");
   titleTxt.lineLimit = 1;
   titleTxt.minimumScaleFactor = 0.75;
@@ -2152,18 +2158,18 @@ async function buildWidget(v, stale) {
   rangeRow.layoutHorizontally();
   rangeRow.bottomAlignContent();
   const numTxt = rangeRow.addText(String(estVal));
-  numTxt.font = Font.boldRoundedSystemFont(isSmall ? 25 : 26);
+  numTxt.font = Font.boldRoundedSystemFont(isSmall ? 26 : 30);
   numTxt.textColor = new Color("#f4f2ee");
   numTxt.lineLimit = 1;
-  numTxt.minimumScaleFactor = 0.75;
+  numTxt.minimumScaleFactor = 0.8;
   rangeRow.addSpacer(3);
   const unitTxt = rangeRow.addText(CONFIG.unit);
-  unitTxt.font = Font.mediumSystemFont(12);
+  unitTxt.font = Font.mediumSystemFont(13);
   unitTxt.textColor = new Color("#a2a8b4");
   unitTxt.lineLimit = 1;
-  rangeRow.addSpacer(7);
+  rangeRow.addSpacer(8);
   const socTxt = rangeRow.addText(soc + "%");
-  socTxt.font = Font.semiboldRoundedSystemFont(14);
+  socTxt.font = Font.semiboldRoundedSystemFont(15);
   socTxt.textColor = charging ? new Color("#63c497") : new Color("#ebd3a8");
   socTxt.lineLimit = 1;
   socTxt.minimumScaleFactor = 0.8;
@@ -2171,7 +2177,7 @@ async function buildWidget(v, stale) {
   left.addSpacer(4);
 
   // Thin SoC progress bar (only shows charge-limit tick when real limit < 100%)
-  const barW = isSmall ? 124 : 168;
+  const barW = isSmall ? 124 : 156;
   const barImg = left.addImage(drawSocBar(soc, limitPct, charging, barW));
   barImg.imageSize = new Size(barW, 7);
 
@@ -2225,30 +2231,32 @@ async function buildWidget(v, stale) {
     subLine.minimumScaleFactor = 0.72;
   }
 
+  top.addSpacer();
+
   // Right side: Gravity SUV image (on Medium/Large)
   if (!isSmall && heroImg) {
-    top.addSpacer(8);
     const right = top.addStack();
     right.layoutVertically();
     right.centerAlignContent();
     const car = right.addImage(heroImg);
-    car.imageSize = new Size(112, 64);
+    car.imageSize = new Size(134, 76);
     car.cornerRadius = 10;
     car.contentMode = "aspectFill";
   }
 
-  // BOTTOM ROW: 3 Icon-Only Interactive Quick Actions (Lock/Unlock, Climate, Keyless Drive)
+  // BOTTOM ROW: 3 Interactive Quick Actions (Unlock, Climate, Keyless)
   if (!isSmall) {
-    w.addSpacer(9);
+    w.addSpacer(10);
     const actions = w.addStack();
     actions.layoutHorizontally();
     actions.centerAlignContent();
-    actions.spacing = 10;
+    actions.spacing = 8;
 
     addActionButton(
       actions,
       locked ? "lock.fill" : "lock.open.fill",
       "lock.fill",
+      locked ? "Unlock" : "Lock",
       !locked,
       "toggle_lock"
     );
@@ -2256,6 +2264,7 @@ async function buildWidget(v, stale) {
       actions,
       "fan.fill",
       "snowflake",
+      "Climate",
       climateOn,
       "toggle_climate"
     );
@@ -2263,6 +2272,7 @@ async function buildWidget(v, stale) {
       actions,
       "key.fill",
       "car.fill",
+      "Keyless",
       keylessOn,
       "toggle_keyless"
     );
