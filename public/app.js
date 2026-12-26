@@ -478,7 +478,7 @@
     const limitPct = v.charging.limitPercent;
     const chargingNow = isChargingState(v.charging.state);
 
-    $('hero-soc-pct').textContent = soc !== null ? `${soc.toFixed(0)}%` : '--%';
+    $('hero-soc-pct').textContent = soc !== null ? `${Math.floor(soc)}%` : '--%';
     $('hero-kwh-ratio').textContent =
       v.battery.kwhr !== null && v.battery.capacityKwhr !== null
         ? `${v.battery.kwhr.toFixed(1)} / ${v.battery.capacityKwhr.toFixed(1)} kWh`
@@ -997,7 +997,7 @@
         return `
           <div class="record-item">
             <div>
-              <strong>${escapeHtml(est)} &middot; ${s.soc ?? '--'}%</strong>
+              <strong>${escapeHtml(est)} &middot; ${s.soc !== null && s.soc !== undefined ? Math.floor(s.soc) : '--'}%</strong>
               <small>${escapeHtml(dateStr)} ${cap ? '&middot; ' + escapeHtml(cap) : ''}</small>
             </div>
             <span class="mono-muted">${s.odometerKm ? fmtDist(s.odometerKm, 0) + ' ' + unit : ''}</span>
@@ -2127,7 +2127,7 @@ async function buildWidget(v, stale) {
   const estVal = estKm !== null && estKm !== undefined
     ? Math.round(CONFIG.unit === "mi" ? estKm * KM_TO_MI : estKm)
     : "--";
-  const soc = v.battery && v.battery.chargePercent !== null ? Math.round(v.battery.chargePercent) : "--";
+  const soc = v.battery && v.battery.chargePercent !== null ? Math.floor(v.battery.chargePercent) : "--";
   const limitPct =
     v.charging && v.charging.limitPercent !== null && v.charging.limitPercent !== undefined
       ? v.charging.limitPercent

@@ -422,7 +422,7 @@ function normalizeVehicle(raw) {
       rangeProjectionExtras,
     },
     battery: {
-      chargePercent: chargePercent !== null ? Number(chargePercent.toFixed(1)) : null,
+      chargePercent: chargePercent !== null ? Math.floor(chargePercent * 100) / 100 : null,
       kwhr: kwhr !== null ? Number(kwhr.toFixed(2)) : null,
       capacityKwhr: capacityKwhr !== null ? Number(capacityKwhr.toFixed(2)) : null,
       healthLevel: bmsSentinel ? null : validRange(toNum(pick(bat, 'batteryHealthLevel', 'battery_health_level')), 0, 100),
