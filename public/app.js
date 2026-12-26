@@ -349,6 +349,11 @@
     const remember = $('remember-session') ? $('remember-session').checked : true;
     if (!remember || state.demo || !state.session || !state.session.refreshToken) return;
     try {
+      const compactVehicles = (state.vehicles || []).map((v) => {
+        const copy = { ...v };
+        delete copy.rawRedacted;
+        return copy;
+      });
       localStorage.setItem(
         STORAGE_KEYS.session,
         JSON.stringify({
@@ -357,6 +362,8 @@
           idToken: state.session.idToken,
           expiryTimeSec: state.session.expiryTimeSec,
           userProfile: state.userProfile,
+          selectedVehicleIndex: state.selectedVehicleIndex,
+          cachedVehicles: compactVehicles,
         })
       );
     } catch {
@@ -1005,7 +1012,6 @@
       });
       if (data.session) {
         state.session = data.session;
-        persistSessionIfAllowed();
       }
       if (Array.isArray(data.vehicles) && data.vehicles.length) {
         state.vehicles = data.vehicles;
@@ -1013,6 +1019,7 @@
       if (data.rawRedacted) {
         state.rawRedacted = data.rawRedacted;
       }
+      persistSessionIfAllowed();
       renderAll();
       if (!silent) showToast('Vehicle state updated', 'success');
     } catch (err) {
@@ -1257,6 +1264,7 @@
   }
 
   function enterMainView() {
+    document.documentElement.classList.add('has-session');
     $('auth-view').hidden = true;
     $('main-view').hidden = false;
     $('pref-auto-refresh').checked = state.prefs.autoRefresh;
@@ -1268,6 +1276,7 @@
 
   function signOut() {
     clearSavedSession();
+    document.documentElement.classList.remove('has-session');
     state.demo = false;
     state.session = null;
     state.vehicles = [];
@@ -1542,16 +1551,40 @@
   }
 
   async function tryRestoreSession() {
+    let saved = null;
     try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.session) || 'null');
-      if (!saved || !saved.refreshToken) return;
-      state.region = saved.region || 'us';
-      state.session = {
-        idToken: saved.idToken || '',
-        refreshToken: saved.refreshToken,
-        expiryTimeSec: saved.expiryTimeSec || 0,
-      };
-      state.userProfile = saved.userProfile || null;
+      saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.session) || 'null');
+    } catch {
+      saved = null;
+    }
+
+    if (!saved || !saved.refreshToken) {
+      document.documentElement.classList.remove('has-session');
+      return;
+    }
+
+    state.region = saved.region || 'us';
+    state.session = {
+      idToken: saved.idToken || '',
+      refreshToken: saved.refreshToken,
+      expiryTimeSec: saved.expiryTimeSec || 0,
+    };
+    state.userProfile = saved.userProfile || null;
+    state.selectedVehicleIndex = Number(saved.selectedVehicleIndex) || 0;
+
+    // Paint cached vehicle state immediately so pull-to-refresh never flashes the login screen
+    if (Array.isArray(saved.cachedVehicles) && saved.cachedVehicles.length) {
+      state.vehicles = saved.cachedVehicles;
+      enterMainView();
+    } else {
+      $('auth-view').hidden = true;
+      $('main-view').hidden = false;
+    }
+
+    const btn = $('refresh-btn');
+    if (btn) btn.classList.add('is-refreshing');
+
+    try {
       const data = await apiPost('/api/refresh', {
         idToken: state.session.idToken,
         refreshToken: state.session.refreshToken,
@@ -1560,16 +1593,24 @@
       });
       if (data.session) {
         state.session = data.session;
-        persistSessionIfAllowed();
       }
       if (Array.isArray(data.vehicles) && data.vehicles.length) {
         state.vehicles = data.vehicles;
         state.rawRedacted = data.rawRedacted;
+        persistSessionIfAllowed();
         enterMainView();
       }
-    } catch {
-      clearSavedSession();
-      state.session = null;
+    } catch (err) {
+      if (err && err.status === 401) {
+        signOut();
+        showToast('Session expired — please sign in again', 'error');
+      } else if (state.vehicles.length) {
+        showToast('Showing cached data — live refresh failed', 'info');
+      } else {
+        signOut();
+      }
+    } finally {
+      if (btn) btn.classList.remove('is-refreshing');
     }
   }
 

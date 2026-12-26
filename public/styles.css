@@ -65,6 +65,10 @@ body {
   display: none !important;
 }
 
+html.has-session #auth-view {
+  display: none !important;
+}
+
 /* AUTH SCREEN */
 .auth-screen {
   position: relative;
