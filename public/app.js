@@ -1996,12 +1996,15 @@ async function runAction(actionName) {
   if (command === "climate_off") v.hvac.power = "HVAC_OFF";
   if (command === "keyless_driving_on") v.system.keylessDriving = "KEYLESS_DRIVING_ON";
   if (command === "keyless_driving_off") v.system.keylessDriving = "KEYLESS_DRIVING_OFF";
+  current.lastActionAt = Date.now();
   saveCache(current);
 
-  const n = new Notification();
-  n.title = toastTitle;
-  n.body = toastBody;
-  await n.schedule();
+  try {
+    const n = new Notification();
+    n.title = toastTitle;
+    n.body = toastBody;
+    await n.schedule();
+  } catch (e) {}
   return current;
 }
 
@@ -2067,7 +2070,11 @@ function addActionButton(parentStack, symbolName, fallbackSymbol, label, active,
   btn.borderColor = active ? new Color("#d9bc8c", 0.55) : new Color("#f4f2ee", 0.10);
   btn.setPadding(7, 6, 7, 6);
   btn.size = new Size(0, 34);
-  btn.url = URLScheme.forRunningScript() + "?action=" + encodeURIComponent(actionKey);
+  if (typeof btn.setAction === "function") {
+    btn.setAction(label, { id: actionKey });
+  } else {
+    btn.url = URLScheme.forRunningScript() + "?action=" + encodeURIComponent(actionKey);
+  }
 
   btn.addSpacer();
   const sym = SFSymbol.named(symbolName) || SFSymbol.named(fallbackSymbol);
@@ -2282,32 +2289,57 @@ async function buildWidget(v, stale) {
 }
 
 // Entrypoint
-const action = args.queryParameters && args.queryParameters.action;
+const widgetActionId = args.widgetAction && args.widgetAction.id;
+const queryAction = args.queryParameters && args.queryParameters.action;
 let cache = loadCache();
 let stale = false;
 
-if (action) {
+if (widgetActionId) {
+  // Scriptable 1.8+ inline widget action — runs in background without opening the app
   try {
-    cache = await runAction(action);
+    await runAction(widgetActionId);
   } catch (err) {
-    const n = new Notification();
-    n.title = "Gravity Command Failed";
-    n.body = String(err.message || err);
-    await n.schedule();
+    try {
+      const n = new Notification();
+      n.title = "Gravity Command Failed";
+      n.body = String(err.message || err);
+      await n.schedule();
+    } catch (e) {}
   }
 } else {
-  try {
-    cache = await fetchLiveVehicle(cache);
-  } catch (err) {
-    stale = true;
+  let justActed = false;
+  if (queryAction) {
+    try {
+      cache = await runAction(queryAction);
+      justActed = true;
+    } catch (err) {
+      try {
+        const n = new Notification();
+        n.title = "Gravity Command Failed";
+        n.body = String(err.message || err);
+        await n.schedule();
+      } catch (e) {}
+    }
+  } else {
+    justActed = Boolean(cache.vehicle && cache.lastActionAt && (Date.now() - cache.lastActionAt < 8000));
+    if (!justActed) {
+      try {
+        cache = await fetchLiveVehicle(cache);
+      } catch (err) {
+        stale = true;
+      }
+    }
   }
-}
 
-const widget = await buildWidget(cache.vehicle, stale);
-if (config.runsInWidget) {
-  Script.setWidget(widget);
-} else {
-  await widget.presentMedium();
+  const widget = await buildWidget(cache.vehicle, stale);
+  if (justActed) {
+    widget.refreshAfterDate = new Date(Date.now() + 1000 * 20);
+  }
+  if (config.runsInWidget) {
+    Script.setWidget(widget);
+  } else {
+    await widget.presentMedium();
+  }
 }
 Script.complete();
 `;
