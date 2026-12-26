@@ -21,7 +21,7 @@
       href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./styles.css?v=20261226c" />
+    <link rel="stylesheet" href="./styles.css?v=20261226d" />
     <script>
       try {
         if (localStorage.getItem('lucid_gravity_session_v1')) {
@@ -451,6 +451,16 @@
                 </div>
 
                 <div class="control-block">
+                  <div class="hig-switch-row">
+                    <div class="hig-switch-copy">
+                      <label for="switch-charging" class="hig-switch-title">Charging</label>
+                      <span id="sub-switch-charging" class="hig-switch-sub">Not connected</span>
+                    </div>
+                    <input id="switch-charging" type="checkbox" role="switch" class="hig-switch" />
+                  </div>
+                </div>
+
+                <div class="control-block">
                   <div class="control-label-row">
                     <label for="charge-limit-slider">Charge Limit Target</label>
                     <strong id="charge-limit-value" class="mono">80%</strong>
@@ -459,12 +469,6 @@
                   <div class="btn-row wrap">
                     <button type="button" id="apply-charge-limit-btn" class="btn btn-primary btn-sm">
                       Apply Limit
-                    </button>
-                    <button type="button" class="btn btn-secondary btn-sm" data-cmd="charge_start">
-                      Start Charging
-                    </button>
-                    <button type="button" class="btn btn-secondary btn-sm" data-cmd="charge_stop">
-                      Stop Charging
                     </button>
                   </div>
                 </div>
@@ -487,7 +491,7 @@
               <section class="surface-card">
                 <div class="section-head">
                   <h2>Pack Health &amp; Thermal</h2>
-                  <span id="bat-precon-badge" class="status-chip">Precon Off</span>
+                  <span id="bat-precon-badge" class="status-chip">Normal</span>
                 </div>
 
                 <div class="kv-list">
@@ -504,10 +508,6 @@
                     <strong id="bat-cell-temps" class="mono">--</strong>
                   </div>
                   <div class="kv-row">
-                    <span>Battery Preconditioning</span>
-                    <strong id="bat-precon-detail">Off</strong>
-                  </div>
-                  <div class="kv-row">
                     <span>Cell / Pack Type</span>
                     <strong id="bat-chemistry">--</strong>
                   </div>
@@ -517,13 +517,14 @@
                   </div>
                 </div>
 
-                <div class="btn-row wrap spaced-top">
-                  <button type="button" class="btn btn-primary btn-sm" data-cmd="battery_precon_on">
-                    Precondition Battery
-                  </button>
-                  <button type="button" class="btn btn-secondary btn-sm" data-cmd="battery_precon_off">
-                    Stop Precon
-                  </button>
+                <div class="control-block">
+                  <div class="hig-switch-row">
+                    <div class="hig-switch-copy">
+                      <label for="switch-battery-precon" class="hig-switch-title">Battery Preconditioning</label>
+                      <span id="bat-precon-detail" class="hig-switch-sub">Off — warm pack for DC fast charging</span>
+                    </div>
+                    <input id="switch-battery-precon" type="checkbox" role="switch" class="hig-switch" />
+                  </div>
                 </div>
               </section>
             </div>
@@ -622,32 +623,35 @@
                     <button type="button" id="temp-up-btn" class="stepper-btn" aria-label="Increase target temperature">+</button>
                   </div>
 
-                  <div class="btn-row wrap center">
-                    <button type="button" id="climate-precon-btn" class="btn btn-primary btn-sm">
-                      Precondition
-                    </button>
-                    <button type="button" id="climate-keep-btn" class="btn btn-secondary btn-sm">
-                      Keep Temp
-                    </button>
-                    <button type="button" class="btn btn-subtle btn-sm" data-cmd="climate_off">
-                      Turn Off
-                    </button>
+                  <div class="segmented three-up" role="group" aria-label="Cabin climate mode">
+                    <button type="button" class="seg-btn" data-climate-mode="off">Off</button>
+                    <button type="button" class="seg-btn" data-climate-mode="precondition">Precondition</button>
+                    <button type="button" class="seg-btn" data-climate-mode="keep">Keep Temp</button>
                   </div>
                 </div>
 
-                <div class="toggle-grid">
-                  <button type="button" class="toggle-card" id="btn-defrost" data-cmd="toggle_defrost">
-                    <span>Defrost</span>
-                    <strong id="lbl-defrost">Off</strong>
-                  </button>
-                  <button type="button" class="toggle-card" id="btn-max-ac" data-cmd="toggle_max_ac">
-                    <span>Max A/C</span>
-                    <strong id="lbl-max-ac">Off</strong>
-                  </button>
-                  <button type="button" class="toggle-card" id="btn-creature" data-cmd="toggle_creature">
-                    <span>Creature Comfort</span>
-                    <strong id="lbl-creature">Off</strong>
-                  </button>
+                <div class="hig-switch-list spaced-top">
+                  <div class="hig-switch-row">
+                    <div class="hig-switch-copy">
+                      <label for="switch-defrost" class="hig-switch-title">Defrost</label>
+                      <span id="lbl-defrost" class="hig-switch-sub">Off</span>
+                    </div>
+                    <input id="switch-defrost" type="checkbox" role="switch" class="hig-switch" />
+                  </div>
+                  <div class="hig-switch-row">
+                    <div class="hig-switch-copy">
+                      <label for="switch-max-ac" class="hig-switch-title">Max A/C</label>
+                      <span id="lbl-max-ac" class="hig-switch-sub">Off</span>
+                    </div>
+                    <input id="switch-max-ac" type="checkbox" role="switch" class="hig-switch" />
+                  </div>
+                  <div class="hig-switch-row">
+                    <div class="hig-switch-copy">
+                      <label for="switch-creature" class="hig-switch-title">Creature Comfort</label>
+                      <span id="lbl-creature" class="hig-switch-sub">Off</span>
+                    </div>
+                    <input id="switch-creature" type="checkbox" role="switch" class="hig-switch" />
+                  </div>
                 </div>
 
                 <div class="control-block">
@@ -740,16 +744,23 @@
                 <div class="section-head">
                   <h2>Windows &amp; Access</h2>
                 </div>
-                <div class="btn-row wrap">
-                  <button type="button" class="btn btn-secondary btn-sm" data-cmd="windows_vent">
-                    Vent All Windows
-                  </button>
-                  <button type="button" class="btn btn-secondary btn-sm" data-cmd="windows_close">
-                    Close All Windows
-                  </button>
-                  <button type="button" class="btn btn-secondary btn-sm" id="btn-keyless" data-cmd="toggle_keyless">
-                    Keyless Driving: <strong id="lbl-keyless">Off</strong>
-                  </button>
+                <div class="control-label-row">
+                  <span>All Windows</span>
+                  <strong id="ctrl-windows-lbl">Closed</strong>
+                </div>
+                <div class="segmented two-up spaced-top-sm" role="group" aria-label="All windows position">
+                  <button type="button" class="seg-btn" data-windows="close">Closed</button>
+                  <button type="button" class="seg-btn" data-windows="vent">Vented</button>
+                </div>
+
+                <div class="hig-switch-list spaced-top">
+                  <div class="hig-switch-row">
+                    <div class="hig-switch-copy">
+                      <label for="switch-keyless" class="hig-switch-title">Keyless Driving</label>
+                      <span id="lbl-keyless" class="hig-switch-sub">Off — keyfob required</span>
+                    </div>
+                    <input id="switch-keyless" type="checkbox" role="switch" class="hig-switch" />
+                  </div>
                 </div>
                 <div class="kv-list spaced-top">
                   <div class="kv-row">
@@ -770,9 +781,25 @@
               <section class="surface-card">
                 <div class="section-head">
                   <h2>Halo / Sentry Security</h2>
-                  <span id="sentry-status-badge" class="status-chip">Idle</span>
+                  <span id="sentry-status-badge" class="status-chip">Off</span>
                 </div>
-                <div class="kv-list">
+                <div class="hig-switch-list">
+                  <div class="hig-switch-row">
+                    <div class="hig-switch-copy">
+                      <label for="switch-sentry" class="hig-switch-title">Halo / Sentry Mode</label>
+                      <span id="sub-switch-sentry" class="hig-switch-sub">Off</span>
+                    </div>
+                    <input id="switch-sentry" type="checkbox" role="switch" class="hig-switch" />
+                  </div>
+                  <div class="hig-switch-row">
+                    <div class="hig-switch-copy">
+                      <label for="switch-deterrence" class="hig-switch-title">Enhanced Deterrence</label>
+                      <span id="sub-switch-deterrence" class="hig-switch-sub">Off</span>
+                    </div>
+                    <input id="switch-deterrence" type="checkbox" role="switch" class="hig-switch" />
+                  </div>
+                </div>
+                <div class="kv-list spaced-top">
                   <div class="kv-row">
                     <span>Threat Level</span>
                     <strong id="sentry-threat">--</strong>
@@ -791,17 +818,8 @@
                   </div>
                 </div>
                 <div class="btn-row wrap spaced-top">
-                  <button type="button" class="btn btn-primary btn-sm" data-cmd="sentry_on">
-                    Enable Halo
-                  </button>
-                  <button type="button" class="btn btn-secondary btn-sm" data-cmd="sentry_off">
-                    Disable Halo
-                  </button>
-                  <button type="button" class="btn btn-secondary btn-sm" data-cmd="sentry_deterrence_on">
-                    Enhanced Deterrence On
-                  </button>
                   <button type="button" class="btn btn-subtle btn-sm" data-cmd="sentry_alarm_off">
-                    Silence Alarm
+                    Silence Remote Alarm
                   </button>
                 </div>
               </section>
@@ -1008,7 +1026,7 @@
 
     <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-    <script src="./config.js?v=20261226c"></script>
-    <script src="./app.js?v=20261226c"></script>
+    <script src="./config.js?v=20261226d"></script>
+    <script src="./app.js?v=20261226d"></script>
   </body>
 </html>

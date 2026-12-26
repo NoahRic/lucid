@@ -315,7 +315,13 @@
 
   function isOpenClosure(raw) {
     const s = String(raw || '').toUpperCase();
-    return s === '1' || s === '3' || s.includes('OPEN') || s.includes('AJAR');
+    return s === '1' || s === '3' || /(^|_)(OPEN|AJAR)$/.test(s);
+  }
+
+  function isEnumOn(raw) {
+    const s = String(raw || '').toUpperCase().trim();
+    if (!s || /(^|_)(OFF|DISABLED|UNAVAILABLE|INACTIVE|UNKNOWN|IDLE)$/.test(s)) return false;
+    return /(^|_)(ON|ENABLED|ACTIVE)$/.test(s) || s === 'TRUE';
   }
 
   function fmtDist(kmVal, decimals = 0) {
@@ -584,14 +590,32 @@
     $('charge-limit-slider').value = String(limitRounded);
     $('charge-limit-value').textContent = `${limitRounded}%`;
 
+    const swCharging = $('switch-charging');
+    const chgNotConnected = String(v.charging.state || '').toUpperCase().includes('NOT_CONNECTED') ||
+      String(v.charging.state || '') === '1' || String(v.charging.state || '') === '0';
+    if (swCharging) {
+      swCharging.checked = chargingNow;
+      swCharging.disabled = chgNotConnected && !state.demo;
+    }
+    const subChg = $('sub-switch-charging');
+    if (subChg) {
+      subChg.textContent = chargingNow
+        ? `Charging at ${(v.charging.rateKw ?? 0).toFixed(1)} kW`
+        : chgNotConnected
+          ? 'Plug in charger to start'
+          : `${formatLabel(v.charging.state)} — toggle on to resume`;
+    }
+
     const amps = v.charging.activeAcCurrentLimit || v.charging.energyAcCurrentLimit || 48;
     $('ac-amps-slider').value = String(Math.min(80, Math.max(6, amps)));
     $('ac-amps-value').textContent = `${amps} A`;
     $('ac-amps-note').textContent = `Active: ${v.charging.activeAcCurrentLimit ?? '--'} A · Energy: ${v.charging.energyAcCurrentLimit ?? '--'} A`;
 
-    // Pack Health
-    const preconActive = String(v.battery.preconditioningStatus || '').includes('ON');
-    $('bat-precon-badge').textContent = preconActive ? 'Preconditioning' : 'Precon Off';
+    // Pack Health & Preconditioning (fixed: BATTERY_PRECON_OFF no longer matches 'ON')
+    const preconRaw = String(v.battery.preconditioningStatus || '').toUpperCase();
+    const preconActive = isEnumOn(preconRaw) || preconRaw === '2';
+    const preconUnavail = preconRaw.includes('UNAVAILABLE') || preconRaw === '3';
+    $('bat-precon-badge').textContent = preconActive ? 'Heating Pack' : 'Normal';
     $('bat-precon-badge').className = `status-chip ${preconActive ? 'chip-accent' : ''}`;
     $('bat-kwhr').textContent = v.battery.kwhr !== null ? `${v.battery.kwhr.toFixed(2)} kWh` : '--';
     $('bat-capacity').textContent =
@@ -600,32 +624,47 @@
       v.battery.minCellTemp || v.battery.maxCellTemp
         ? `${fmtTemp(v.battery.minCellTemp)} / ${fmtTemp(v.battery.maxCellTemp)}`
         : '--';
+    const swPrecon = $('switch-battery-precon');
+    if (swPrecon) {
+      swPrecon.checked = preconActive;
+      swPrecon.disabled = preconUnavail && !preconActive && !state.demo;
+    }
     $('bat-precon-detail').textContent = preconActive
-      ? `Active${v.battery.preconditioningTimeRemaining ? ` (${v.battery.preconditioningTimeRemaining} min left)` : ''}`
-      : formatLabel(v.battery.preconditioningStatus);
+      ? `Active${v.battery.preconditioningTimeRemaining ? ` · ${v.battery.preconditioningTimeRemaining} min left` : ' — heating pack'}`
+      : preconUnavail
+        ? 'Unavailable right now (vehicle asleep or pack optimal)'
+        : 'Off — warm pack before DC fast charging';
     $('bat-chemistry').textContent = [formatLabel(v.battery.cellType), formatLabel(v.battery.packType)]
       .filter((x) => x !== '--' && x !== 'Unknown')
       .join(' · ') || 'Standard Pack';
     $('bat-bmu').textContent = v.battery.bmuVersion || '--';
 
     // TAB 3: CLIMATE
+    const hvacPowerStr = String(v.hvac.power || '').toUpperCase();
+    let climateMode = 'off';
+    if (hvacPowerStr.includes('KEEP') || hvacPowerStr === '6') climateMode = 'keep';
+    else if (hvacActive) climateMode = 'precondition';
+
     $('hvac-power-badge').textContent = hvacActive ? formatLabel(v.hvac.power) : 'Off';
     $('hvac-power-badge').className = `status-chip ${hvacActive ? 'chip-accent' : ''}`;
     $('clim-interior').textContent = inTemp;
     $('clim-exterior').textContent = exTemp;
     renderTargetTemp();
+    document.querySelectorAll('[data-climate-mode]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.climateMode === climateMode);
+    });
 
-    const defrostOn = String(v.hvac.defrost || '').includes('ON');
-    $('btn-defrost').classList.toggle('is-active', defrostOn);
-    $('lbl-defrost').textContent = defrostOn ? 'On' : 'Off';
+    const defrostOn = isEnumOn(v.hvac.defrost) || String(v.hvac.defrost) === '1';
+    if ($('switch-defrost')) $('switch-defrost').checked = defrostOn;
+    $('lbl-defrost').textContent = defrostOn ? 'On — defrosting glass' : 'Off';
 
-    const maxAcOn = String(v.hvac.maxAcStatus || '').includes('ON');
-    $('btn-max-ac').classList.toggle('is-active', maxAcOn);
-    $('lbl-max-ac').textContent = maxAcOn ? 'On' : 'Off';
+    const maxAcOn = isEnumOn(v.hvac.maxAcStatus) || String(v.hvac.maxAcStatus) === '2';
+    if ($('switch-max-ac')) $('switch-max-ac').checked = maxAcOn;
+    $('lbl-max-ac').textContent = maxAcOn ? 'On — maximum cooling' : 'Off';
 
-    const creatureOn = String(v.hvac.creatureComfort || '').includes('ON');
-    $('btn-creature').classList.toggle('is-active', creatureOn);
-    $('lbl-creature').textContent = creatureOn ? 'On' : 'Off';
+    const creatureOn = isEnumOn(v.hvac.creatureComfort) || String(v.hvac.creatureComfort) === '2';
+    if ($('switch-creature')) $('switch-creature').checked = creatureOn;
+    $('lbl-creature').textContent = creatureOn ? 'On — maintaining cabin temp for pets' : 'Off';
 
     const steerStr = String(v.hvac.steeringHeaterLevel || v.hvac.steeringHeater || 'OFF');
     let steerNum = 0;
@@ -663,15 +702,38 @@
       btn.classList.toggle('active', btn.dataset.ride === rideNorm);
     });
 
-    const keylessOn = String(v.system.keylessDriving || '').includes('ON');
-    $('lbl-keyless').textContent = keylessOn ? 'On' : 'Off';
+    const windowsOpen = isOpenClosure(v.body.allWindows);
+    if ($('ctrl-windows-lbl')) $('ctrl-windows-lbl').textContent = formatLabel(v.body.allWindows);
+    document.querySelectorAll('[data-windows]').forEach((btn) => {
+      btn.classList.toggle('active', (windowsOpen && btn.dataset.windows === 'vent') || (!windowsOpen && btn.dataset.windows === 'close'));
+    });
+
+    const keylessOn = isEnumOn(v.system.keylessDriving) || String(v.system.keylessDriving) === '1';
+    if ($('switch-keyless')) $('switch-keyless').checked = keylessOn;
+    $('lbl-keyless').textContent = keylessOn ? 'On — driving enabled without keyfob' : 'Off — keyfob required';
     $('ctrl-walkaway').textContent = formatLabel(v.body.walkawayLock);
     $('ctrl-keyfob').textContent = formatLabel(v.body.keyfobBattery);
     $('ctrl-mirrors').textContent = formatLabel(v.body.mirrorFold);
 
+    const sentryEnabled = v.sentry.isActive || isEnumOn(v.sentry.enablement) || String(v.sentry.enablement) === '1';
+    const deterrenceEnabled = isEnumOn(v.sentry.enhancedDeterrence) || String(v.sentry.enhancedDeterrence) === '1';
+    if ($('switch-sentry')) $('switch-sentry').checked = sentryEnabled;
+    if ($('sub-switch-sentry')) {
+      $('sub-switch-sentry').textContent = v.sentry.isActive
+        ? 'Active — monitoring surroundings'
+        : sentryEnabled
+          ? 'Enabled (standby)'
+          : 'Off';
+    }
+    if ($('switch-deterrence')) $('switch-deterrence').checked = deterrenceEnabled;
+    if ($('sub-switch-deterrence')) {
+      $('sub-switch-deterrence').textContent = deterrenceEnabled ? 'On — headlights & alarm deterrent' : 'Off';
+    }
     $('sentry-status-badge').textContent = v.sentry.isActive
       ? 'Active'
-      : formatLabel(v.sentry.enablement);
+      : sentryEnabled
+        ? 'Standby'
+        : 'Off';
     $('sentry-status-badge').className = `status-chip ${v.sentry.isActive ? 'chip-good' : ''}`;
     $('sentry-threat').textContent = formatLabel(v.sentry.threatLevel);
     $('sentry-usb').textContent = formatLabel(v.sentry.usbDriveStatus);
@@ -1055,6 +1117,7 @@
       showToast(label, 'success');
       setTimeout(() => refreshVehicles(true), 2200);
     } catch (err) {
+      renderAll();
       showToast(err.message || 'Command failed', 'error');
     } finally {
       if (buttonEl) buttonEl.classList.remove('is-busy');
@@ -1090,6 +1153,8 @@
       case 'ride_height': v.body.rideHeight = `RIDE_HEIGHT_STATUS_${String(params.level).toUpperCase()}`; break;
       case 'sentry_on': v.sentry.isActive = true; v.sentry.enablement = 'SENTRY_STATE_ENABLED'; break;
       case 'sentry_off': v.sentry.isActive = false; v.sentry.enablement = 'SENTRY_STATE_DISABLED'; break;
+      case 'sentry_deterrence_on': v.sentry.enhancedDeterrence = 'ENHANCED_DETERRENCE_ENABLED'; break;
+      case 'sentry_deterrence_off': v.sentry.enhancedDeterrence = 'ENHANCED_DETERRENCE_DISABLED'; break;
       case 'keyless_driving_on': v.system.keylessDriving = 'KEYLESS_DRIVING_ON'; break;
       case 'keyless_driving_off': v.system.keylessDriving = 'KEYLESS_DRIVING_OFF'; break;
       case 'windows_vent': v.body.allWindows = 'ALL_WINDOW_POSITION_OPEN'; break;
@@ -1442,7 +1507,7 @@
     $('save-snapshot-btn').addEventListener('click', saveCurrentSnapshot);
     $('export-snapshots-btn').addEventListener('click', exportSnapshotsCsv);
 
-    // Climate stepper
+    // Climate stepper & HIG mode segmented control
     $('temp-down-btn').addEventListener('click', () => {
       state.targetTempC = Math.max(15, Number((state.targetTempC - 0.5).toFixed(1)));
       renderTargetTemp();
@@ -1451,11 +1516,47 @@
       state.targetTempC = Math.min(30, Number((state.targetTempC + 0.5).toFixed(1)));
       renderTargetTemp();
     });
-    $('climate-precon-btn').addEventListener('click', () => {
-      sendCommand('climate_on', { tempC: state.targetTempC }, 'Cabin preconditioning started');
+    document.querySelectorAll('[data-climate-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.climateMode;
+        if (mode === 'off') {
+          sendCommand('climate_off', {}, 'Cabin climate turned off');
+        } else if (mode === 'precondition') {
+          sendCommand('climate_on', { tempC: state.targetTempC }, 'Cabin preconditioning started');
+        } else if (mode === 'keep') {
+          sendCommand('climate_keep', { tempC: state.targetTempC }, 'Keep Temp enabled');
+        }
+      });
     });
-    $('climate-keep-btn').addEventListener('click', () => {
-      sendCommand('climate_keep', { tempC: state.targetTempC }, 'Keep Climate enabled');
+
+    // Apple HIG Binary Toggle Switches
+    const bindSwitch = (id, onCmd, offCmd, onLabel, offLabel) => {
+      const el = $(id);
+      if (!el) return;
+      el.addEventListener('change', () => {
+        const nextOn = el.checked;
+        sendCommand(nextOn ? onCmd : offCmd, {}, nextOn ? onLabel : offLabel);
+      });
+    };
+    bindSwitch('switch-charging', 'charge_start', 'charge_stop', 'Charging started', 'Charging stopped');
+    bindSwitch('switch-battery-precon', 'battery_precon_on', 'battery_precon_off', 'Battery preconditioning started', 'Battery preconditioning stopped');
+    bindSwitch('switch-defrost', 'defrost_on', 'defrost_off', 'Defrost turned on', 'Defrost turned off');
+    bindSwitch('switch-max-ac', 'max_ac_on', 'max_ac_off', 'Max A/C turned on', 'Max A/C turned off');
+    bindSwitch('switch-creature', 'creature_comfort_on', 'creature_comfort_off', 'Creature Comfort enabled', 'Creature Comfort turned off');
+    bindSwitch('switch-keyless', 'keyless_driving_on', 'keyless_driving_off', 'Keyless driving enabled', 'Keyless driving disabled');
+    bindSwitch('switch-sentry', 'sentry_on', 'sentry_off', 'Halo / Sentry Mode enabled', 'Halo / Sentry Mode disabled');
+    bindSwitch('switch-deterrence', 'sentry_deterrence_on', 'sentry_deterrence_off', 'Enhanced Deterrence enabled', 'Enhanced Deterrence disabled');
+
+    // All Windows segmented control
+    document.querySelectorAll('[data-windows]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const action = btn.dataset.windows;
+        if (action === 'vent') {
+          sendCommand('windows_vent', {}, 'Venting all windows');
+        } else {
+          sendCommand('windows_close', {}, 'Closing all windows');
+        }
+      });
     });
 
     // Steering heater
