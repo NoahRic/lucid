@@ -1804,14 +1804,19 @@ const CONFIG = {
 
 const KM_TO_MI = 0.6213711922;
 const fm = FileManager.local();
+const docsDir = fm.documentsDirectory();
 const cacheDir = fm.cacheDirectory();
-const statePath = fm.joinPath(cacheDir, "gravity_widget_state_v1.json");
-const imgPath = fm.joinPath(cacheDir, ${JSON.stringify('gravity_widget_' + paintFile)});
+const statePath = fm.joinPath(docsDir, "gravity_widget_state_v2.json");
+const legacyStatePath = fm.joinPath(cacheDir, "gravity_widget_state_v1.json");
+const imgPath = fm.joinPath(docsDir, ${JSON.stringify('gravity_widget_' + paintFile)});
 
 function loadCache() {
   try {
     if (fm.fileExists(statePath)) {
       return JSON.parse(fm.readString(statePath));
+    }
+    if (fm.fileExists(legacyStatePath)) {
+      return JSON.parse(fm.readString(legacyStatePath));
     }
   } catch (e) {}
   return { session: null, vehicle: null, updatedAt: 0 };
@@ -1826,7 +1831,7 @@ function saveCache(obj) {
 async function apiPost(path, body) {
   const req = new Request(CONFIG.apiBase + path);
   req.method = "POST";
-  req.timeoutInterval = 18;
+  req.timeoutInterval = 22;
   req.headers = {
     "Content-Type": "application/json",
     "X-Lucid-Client": "scriptable-gravity-widget",
@@ -1990,6 +1995,9 @@ async function runAction(actionName) {
   }
 
   // Optimistically update cached state so widget reflects change right away
+  v.body = v.body || {};
+  v.hvac = v.hvac || {};
+  v.system = v.system || {};
   if (command === "unlock") v.body.doorLocks = "UNLOCKED";
   if (command === "lock") v.body.doorLocks = "LOCKED";
   if (command === "climate_on") v.hvac.power = "HVAC_PRECONDITION";
@@ -1997,6 +2005,7 @@ async function runAction(actionName) {
   if (command === "keyless_driving_on") v.system.keylessDriving = "KEYLESS_DRIVING_ON";
   if (command === "keyless_driving_off") v.system.keylessDriving = "KEYLESS_DRIVING_OFF";
   current.lastActionAt = Date.now();
+  current.lastActionLabel = toastBody;
   saveCache(current);
 
   try {
@@ -2093,7 +2102,7 @@ function addActionButton(parentStack, symbolName, fallbackSymbol, label, active,
   btn.addSpacer();
 }
 
-async function buildWidget(v, stale) {
+async function buildWidget(v, stale, actionBanner) {
   const w = new ListWidget();
   w.url = CONFIG.appUrl;
   w.setPadding(12, 14, 12, 14);
@@ -2190,12 +2199,26 @@ async function buildWidget(v, stale) {
 
   left.addSpacer(5);
 
-  // Dynamic Status Line: Charging Rate + ETA when charging, else Lock + "x in / y out"
+  // Dynamic Status Line: Action confirmation, live Charging countdown, or Lock + "x in / y out"
   const statusRow = left.addStack();
   statusRow.layoutHorizontally();
   statusRow.centerAlignContent();
 
-  if (charging) {
+  if (actionBanner) {
+    const okSym = SFSymbol.named("checkmark.circle.fill");
+    if (okSym) {
+      okSym.applyMediumWeight();
+      const okImg = statusRow.addImage(okSym.image);
+      okImg.imageSize = new Size(11, 11);
+      okImg.tintColor = new Color("#63c497");
+      statusRow.addSpacer(4);
+    }
+    const okLine = statusRow.addText(actionBanner);
+    okLine.font = Font.semiboldSystemFont(10.5);
+    okLine.textColor = new Color("#63c497");
+    okLine.lineLimit = 1;
+    okLine.minimumScaleFactor = 0.75;
+  } else if (charging) {
     const boltSym = SFSymbol.named("bolt.fill");
     if (boltSym) {
       boltSym.applyMediumWeight();
@@ -2209,12 +2232,21 @@ async function buildWidget(v, stale) {
       ? Math.round(CONFIG.unit === "mi" ? v.charging.rateMph : v.charging.rateMph / KM_TO_MI) + " " + CONFIG.unit + "/h"
       : "";
     const mins = v.charging && v.charging.minutesRemaining;
-    const etaStr = mins ? (mph ? formatEtaShort(mins) : formatDuration(mins) + " (" + formatEtaShort(mins) + ")") : "";
-    const chgLine = statusRow.addText([kw, mph, etaStr].filter(Boolean).join(" · "));
+    const prefix = [kw, mph].filter(Boolean).join(" · ");
+    const chgLine = statusRow.addText(mins ? prefix + " · " : prefix);
     chgLine.font = Font.semiboldSystemFont(10.5);
     chgLine.textColor = new Color("#63c497");
     chgLine.lineLimit = 1;
     chgLine.minimumScaleFactor = 0.72;
+    if (mins && mins > 0) {
+      // Live ticking WidgetKit countdown right on the Home Screen
+      const etaDate = statusRow.addDate(new Date(Date.now() + mins * 60000));
+      etaDate.applyTimerStyle();
+      etaDate.font = Font.semiboldSystemFont(10.5);
+      etaDate.textColor = new Color("#63c497");
+      etaDate.lineLimit = 1;
+      etaDate.minimumScaleFactor = 0.72;
+    }
   } else {
     const lockSym = SFSymbol.named(locked ? "lock.fill" : "lock.open.fill");
     if (lockSym) {
@@ -2291,13 +2323,15 @@ async function buildWidget(v, stale) {
 // Entrypoint
 const widgetActionId = args.widgetAction && args.widgetAction.id;
 const queryAction = args.queryParameters && args.queryParameters.action;
+const action = widgetActionId || queryAction;
 let cache = loadCache();
 let stale = false;
+let justActed = false;
 
-if (widgetActionId) {
-  // Scriptable 1.8+ inline widget action — runs in background without opening the app
+if (action) {
   try {
-    await runAction(widgetActionId);
+    cache = await runAction(action);
+    justActed = true;
   } catch (err) {
     try {
       const n = new Notification();
@@ -2307,39 +2341,25 @@ if (widgetActionId) {
     } catch (e) {}
   }
 } else {
-  let justActed = false;
-  if (queryAction) {
+  justActed = Boolean(cache.vehicle && cache.lastActionAt && (Date.now() - cache.lastActionAt < 15000));
+  if (!justActed) {
     try {
-      cache = await runAction(queryAction);
-      justActed = true;
+      cache = await fetchLiveVehicle(cache);
     } catch (err) {
-      try {
-        const n = new Notification();
-        n.title = "Gravity Command Failed";
-        n.body = String(err.message || err);
-        await n.schedule();
-      } catch (e) {}
-    }
-  } else {
-    justActed = Boolean(cache.vehicle && cache.lastActionAt && (Date.now() - cache.lastActionAt < 8000));
-    if (!justActed) {
-      try {
-        cache = await fetchLiveVehicle(cache);
-      } catch (err) {
-        stale = true;
-      }
+      stale = true;
     }
   }
+}
 
-  const widget = await buildWidget(cache.vehicle, stale);
-  if (justActed) {
-    widget.refreshAfterDate = new Date(Date.now() + 1000 * 20);
-  }
-  if (config.runsInWidget) {
-    Script.setWidget(widget);
-  } else {
-    await widget.presentMedium();
-  }
+const actionBanner = justActed ? (cache.lastActionLabel || null) : null;
+const widget = await buildWidget(cache.vehicle, stale, actionBanner);
+if (justActed) {
+  widget.refreshAfterDate = new Date(Date.now() + 1000 * 20);
+}
+if (config.runsInWidget || widgetActionId) {
+  Script.setWidget(widget);
+} else {
+  await widget.presentMedium();
 }
 Script.complete();
 `;
