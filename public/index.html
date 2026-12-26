@@ -11,7 +11,7 @@
       name="description"
       content="Lucid Gravity companion app featuring real-world estimated range in miles, battery pack telemetry, charging controls, climate, air suspension, and Halo security."
     />
-    <title>Gravity — Lucid Companion</title>
+    <title>Gravity — Lucid</title>
     <link rel="manifest" href="./manifest.json" />
     <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
     <link rel="apple-touch-icon" href="./assets/icon.svg" />
@@ -40,14 +40,14 @@
           <header class="auth-brand">
             <span class="brand-wordmark">LUCID</span>
             <span class="brand-divider"></span>
-            <span class="brand-sub">GRAVITY COMPANION</span>
+            <span class="brand-sub">GRAVITY</span>
           </header>
 
           <div class="auth-card">
-            <h1>Your Gravity, unfiltered.</h1>
+            <h1>Gravity</h1>
             <p class="auth-lead">
-              View real-world estimated range in miles, battery pack health, cell temperatures,
-              charging schedules, air suspension, and full remote controls.
+              Real-world estimated range in miles, cabin &amp; battery telemetry, charging controls,
+              and remote access.
             </p>
 
             <form id="login-form" class="auth-form" autocomplete="on">
@@ -128,7 +128,7 @@
           <div class="top-bar-left">
             <div class="vehicle-identity">
               <div class="vehicle-title-row">
-                <h1 id="vehicle-name">Lucid Gravity</h1>
+                <h1 id="vehicle-name">Gravity</h1>
                 <span id="demo-pill" class="demo-tag" hidden>PREVIEW</span>
               </div>
               <div class="vehicle-meta-row">
@@ -148,7 +148,10 @@
               <button id="unit-km-btn" type="button" class="unit-btn" data-unit="km">km</button>
             </div>
             <button id="refresh-btn" type="button" class="btn btn-subtle" aria-label="Refresh vehicle data">
-              <span class="refresh-icon" aria-hidden="true">&#8635;</span>
+              <svg class="refresh-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                <polyline points="21 3 21 9 15 9" />
+              </svg>
               <span class="refresh-text">Refresh</span>
             </button>
             <button id="sign-in-live-btn" type="button" class="btn btn-primary btn-sm" hidden>
@@ -178,6 +181,7 @@
                   />
                   <div class="hero-car-overlay">
                     <span id="hero-lock-badge" class="status-chip">Locked</span>
+                    <span id="hero-temp-badge" class="status-chip" hidden>--</span>
                     <span id="hero-charge-badge" class="status-chip chip-accent" hidden>Charging</span>
                     <span id="hero-climate-badge" class="status-chip chip-accent" hidden>Climate Active</span>
                   </div>
@@ -188,7 +192,7 @@
                 <div class="range-primary-block">
                   <div class="eyebrow-row">
                     <span class="eyebrow">ESTIMATED RANGE</span>
-                    <span id="range-source-note" class="source-caption">rangeProjection.estimatedRange</span>
+                    <span id="range-source-note" class="source-caption">Live Projection</span>
                   </div>
                   <div class="hero-number-line">
                     <span id="hero-estimated-range" class="hero-number">--</span>
@@ -234,11 +238,6 @@
                     </div>
                   </div>
                 </div>
-
-                <div id="range-projection-extras-box" class="projection-extras" hidden>
-                  <div class="eyebrow">ALL RANGE PROJECTION FIELDS</div>
-                  <div id="range-projection-extras-grid" class="extras-kv-grid"></div>
-                </div>
               </div>
             </div>
 
@@ -250,42 +249,99 @@
               </div>
               <div class="quick-actions-grid">
                 <button type="button" class="action-tile" data-cmd="toggle_lock" id="btn-toggle-lock">
-                  <span class="action-icon" aria-hidden="true">&#128274;</span>
+                  <span class="action-icon" id="icon-toggle-lock" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                      <rect x="5" y="11" width="14" height="10" rx="2.5" />
+                      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                    </svg>
+                  </span>
                   <span class="action-title" id="lbl-toggle-lock">Lock</span>
                   <span class="action-sub" id="sub-toggle-lock">Doors</span>
                 </button>
+
                 <button type="button" class="action-tile" data-cmd="toggle_climate" id="btn-toggle-climate">
-                  <span class="action-icon" aria-hidden="true">&#10052;</span>
+                  <span class="action-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 3v18" />
+                      <path d="M4.2 7.5l15.6 9" />
+                      <path d="M19.8 7.5l-15.6 9" />
+                      <path d="M9.5 4.5L12 7l2.5-2.5" />
+                      <path d="M9.5 19.5L12 17l2.5 2.5" />
+                    </svg>
+                  </span>
                   <span class="action-title" id="lbl-toggle-climate">Climate</span>
                   <span class="action-sub" id="sub-toggle-climate">Off</span>
                 </button>
+
                 <button type="button" class="action-tile" data-cmd="toggle_frunk" id="btn-toggle-frunk">
-                  <span class="action-icon" aria-hidden="true">&#8679;</span>
+                  <span class="action-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M3 16h18v-2.5c0-1.1-.8-2-1.9-2.2l-3.6-.6-2.5-3.2H9.5" />
+                      <path d="M3 16l2-5.5L9.5 7.5" />
+                      <path d="M4 9.5L8.5 5.5" />
+                      <circle cx="7" cy="17.5" r="2" />
+                      <circle cx="17" cy="17.5" r="2" />
+                    </svg>
+                  </span>
                   <span class="action-title" id="lbl-toggle-frunk">Frunk</span>
                   <span class="action-sub" id="sub-toggle-frunk">Closed</span>
                 </button>
+
                 <button type="button" class="action-tile" data-cmd="toggle_trunk" id="btn-toggle-trunk">
-                  <span class="action-icon" aria-hidden="true">&#8681;</span>
+                  <span class="action-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M21 16H3v-2.5c0-1.1.8-2 1.9-2.2l3.6-.6L11 7.5h3.5" />
+                      <path d="M20 9.5L15.5 5.5" />
+                      <circle cx="7" cy="17.5" r="2" />
+                      <circle cx="17" cy="17.5" r="2" />
+                    </svg>
+                  </span>
                   <span class="action-title" id="lbl-toggle-trunk">Trunk</span>
                   <span class="action-sub" id="sub-toggle-trunk">Closed</span>
                 </button>
+
                 <button type="button" class="action-tile" data-cmd="toggle_charge_port" id="btn-toggle-port">
-                  <span class="action-icon" aria-hidden="true">&#9889;</span>
-                  <span class="action-title" id="lbl-toggle-port">Charge Port</span>
+                  <span class="action-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M13 2L4.5 13.5H12L11 22l8.5-11.5H12L13 2z" />
+                    </svg>
+                  </span>
+                  <span class="action-title" id="lbl-toggle-port">Port</span>
                   <span class="action-sub" id="sub-toggle-port">Closed</span>
                 </button>
+
                 <button type="button" class="action-tile" data-cmd="lights_flash">
-                  <span class="action-icon" aria-hidden="true">&#9728;</span>
+                  <span class="action-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M9 6.5a6.5 6.5 0 0 1 0 11H6.5A2.5 2.5 0 0 1 4 15V9a2.5 2.5 0 0 1 2.5-2.5H9z" />
+                      <line x1="15" y1="8" x2="20" y2="6.5" />
+                      <line x1="15.5" y1="12" x2="21" y2="12" />
+                      <line x1="15" y1="16" x2="20" y2="17.5" />
+                    </svg>
+                  </span>
                   <span class="action-title">Flash</span>
                   <span class="action-sub">Lights</span>
                 </button>
+
                 <button type="button" class="action-tile" data-cmd="honk">
-                  <span class="action-icon" aria-hidden="true">&#128266;</span>
+                  <span class="action-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                      <polygon points="11 5 6 9 2.5 9 2.5 15 6 15 11 19 11 5" />
+                      <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+                      <path d="M18.8 5.8a9 9 0 0 1 0 12.4" />
+                    </svg>
+                  </span>
                   <span class="action-title">Honk</span>
                   <span class="action-sub">Horn</span>
                 </button>
+
                 <button type="button" class="action-tile" data-cmd="wakeup">
-                  <span class="action-icon" aria-hidden="true">&#9211;</span>
+                  <span class="action-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 3v8" />
+                      <path d="M17.66 6.34a8 8 0 1 1-11.32 0" />
+                    </svg>
+                  </span>
                   <span class="action-title">Wake</span>
                   <span class="action-sub" id="sub-wake">Vehicle</span>
                 </button>
@@ -330,7 +386,7 @@
               <section class="surface-card">
                 <div class="section-head">
                   <h2>Tire Pressures</h2>
-                  <span class="section-note" id="tire-unit-note">PSI (live when driving/awake)</span>
+                  <span class="section-note" id="tire-unit-note">PSI (updates when awake)</span>
                 </div>
                 <div class="tire-grid">
                   <div class="tire-box" id="tire-fl">
@@ -392,7 +448,7 @@
                     <strong id="charge-limit-value" class="mono">80%</strong>
                   </div>
                   <input id="charge-limit-slider" type="range" min="50" max="100" step="1" value="80" />
-                  <div class="btn-row">
+                  <div class="btn-row wrap">
                     <button type="button" id="apply-charge-limit-btn" class="btn btn-primary btn-sm">
                       Apply Limit
                     </button>
@@ -411,7 +467,7 @@
                     <strong id="ac-amps-value" class="mono">48 A</strong>
                   </div>
                   <input id="ac-amps-slider" type="range" min="6" max="80" step="1" value="48" />
-                  <div class="btn-row">
+                  <div class="btn-row wrap">
                     <button type="button" id="apply-ac-amps-btn" class="btn btn-secondary btn-sm">
                       Set AC Amps
                     </button>
@@ -453,7 +509,7 @@
                   </div>
                 </div>
 
-                <div class="btn-row spaced-top">
+                <div class="btn-row wrap spaced-top">
                   <button type="button" class="btn btn-primary btn-sm" data-cmd="battery_precon_on">
                     Precondition Battery
                   </button>
@@ -558,7 +614,7 @@
                     <button type="button" id="temp-up-btn" class="stepper-btn" aria-label="Increase target temperature">+</button>
                   </div>
 
-                  <div class="btn-row center">
+                  <div class="btn-row wrap center">
                     <button type="button" id="climate-precon-btn" class="btn btn-primary btn-sm">
                       Precondition
                     </button>
@@ -666,7 +722,7 @@
                 <div class="segmented five-up" role="group" aria-label="Ride height level">
                   <button type="button" class="seg-btn" data-ride="lowest">Lowest</button>
                   <button type="button" class="seg-btn" data-ride="low">Low</button>
-                  <button type="button" class="seg-btn" data-ride="standard">Standard</button>
+                  <button type="button" class="seg-btn" data-ride="standard">Std</button>
                   <button type="button" class="seg-btn" data-ride="high">High</button>
                   <button type="button" class="seg-btn" data-ride="highest">Highest</button>
                 </div>
@@ -783,11 +839,11 @@
                         <input
                           id="trip-query"
                           type="text"
-                          placeholder="e.g. 1600 Amphitheatre Pkwy or 37.422, -122.084"
+                          placeholder="Address or 37.422, -122.084"
                           required
                         />
                         <button type="submit" id="send-trip-btn" class="btn btn-primary btn-sm">
-                          Send to Car
+                          Send
                         </button>
                       </div>
                     </div>
@@ -838,7 +894,7 @@
               </section>
             </div>
 
-            <!-- Raw API Inspector (testmycode.cc equivalent) -->
+            <!-- Raw API Inspector -->
             <section class="surface-card">
               <div class="section-head">
                 <div>
@@ -847,12 +903,12 @@
                     Sensitive identifiers (VIN, tokens, GPS) are redacted for safe sharing.
                   </p>
                 </div>
-                <div class="btn-row compact">
+                <div class="btn-row wrap compact">
                   <input
                     id="raw-filter-input"
                     type="search"
                     class="compact-search"
-                    placeholder="Filter JSON (e.g. rangeProjection)..."
+                    placeholder="Filter JSON..."
                   />
                   <button type="button" id="copy-raw-btn" class="btn btn-secondary btn-xs">
                     Copy Redacted JSON
@@ -892,23 +948,50 @@
         <!-- Mobile Bottom Tab Bar -->
         <nav class="mobile-nav" aria-label="Mobile navigation">
           <button type="button" class="mobile-nav-btn active" data-tab="overview">
-            <span class="m-icon" aria-hidden="true">&#9673;</span>
+            <span class="m-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 12l4-3" />
+                <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
+              </svg>
+            </span>
             <span>Overview</span>
           </button>
           <button type="button" class="mobile-nav-btn" data-tab="charge">
-            <span class="m-icon" aria-hidden="true">&#9889;</span>
+            <span class="m-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M13 2L4.5 13.5H12L11 22l8.5-11.5H12L13 2z" />
+              </svg>
+            </span>
             <span>Charge</span>
           </button>
           <button type="button" class="mobile-nav-btn" data-tab="climate">
-            <span class="m-icon" aria-hidden="true">&#10052;</span>
+            <span class="m-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 14.76V3.5a2 2 0 0 0-4 0v11.26a4 4 0 1 0 4 0z" />
+              </svg>
+            </span>
             <span>Climate</span>
           </button>
           <button type="button" class="mobile-nav-btn" data-tab="control">
-            <span class="m-icon" aria-hidden="true">&#9881;</span>
+            <span class="m-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="4" y1="7" x2="20" y2="7" />
+                <circle cx="9" cy="7" r="2" fill="var(--bg-deep)" />
+                <line x1="4" y1="17" x2="20" y2="17" />
+                <circle cx="15" cy="17" r="2" fill="var(--bg-deep)" />
+              </svg>
+            </span>
             <span>Control</span>
           </button>
           <button type="button" class="mobile-nav-btn" data-tab="inspect">
-            <span class="m-icon" aria-hidden="true">&#123;&#125;</span>
+            <span class="m-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="8 7 3 12 8 17" />
+                <polyline points="16 7 21 12 16 17" />
+                <line x1="13.5" y1="5" x2="10.5" y2="19" />
+              </svg>
+            </span>
             <span>Specs</span>
           </button>
         </nav>

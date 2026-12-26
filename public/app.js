@@ -247,7 +247,10 @@
     const url = `${base}${endpoint}`;
     const resp = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Lucid-Client': 'noahric-gravity-pwa',
+      },
       body: JSON.stringify(body),
     });
     const data = await resp.json().catch(() => ({}));
@@ -413,9 +416,7 @@
     const hasEstimated = v.range.estimatedRangeKm !== null;
     const primaryKm = hasEstimated ? v.range.estimatedRangeKm : v.range.epaRangeKm;
     $('hero-estimated-range').textContent = fmtDist(primaryKm, 0);
-    $('range-source-note').textContent = hasEstimated
-      ? 'rangeProjection.estimatedRange'
-      : 'batteryState.remainingRange (EPA)';
+    $('range-source-note').textContent = hasEstimated ? 'Live Projection' : 'EPA Rated';
     $('hero-epa-range').textContent = fmtDist(v.range.epaRangeKm, 0);
 
     const deltaEl = $('range-delta-badge');
@@ -462,35 +463,23 @@
         : `0 ${unit}`;
     $('hero-limit-pct').textContent = `${Math.round(limitPct)}%`;
 
-    // Extra subfields inside rangeProjection
-    const extraEntries = Object.entries(v.range.rangeProjectionExtras || {});
-    const extrasBox = $('range-projection-extras-box');
-    const extrasGrid = $('range-projection-extras-grid');
-    if (extraEntries.length > 0) {
-      extrasBox.hidden = false;
-      extrasGrid.innerHTML = extraEntries
-        .map(([key, val]) => {
-          const prettyKey = key.replace(/([A-Z])/g, ' $1').replace(/_/g, ' ').trim();
-          let displayVal = String(val);
-          if (typeof val === 'number' && key.toLowerCase().includes('range')) {
-            displayVal = `${fmtDist(val, 1)} ${unit} (${val.toFixed(1)} km)`;
-          } else if (typeof val === 'number') {
-            displayVal = Number.isInteger(val) ? String(val) : val.toFixed(2);
-          } else if (val && typeof val === 'object') {
-            displayVal = JSON.stringify(val);
-          }
-          return `<div class="extras-kv-item"><span>${escapeHtml(prettyKey)}</span><strong>${escapeHtml(displayVal)}</strong></div>`;
-        })
-        .join('');
-    } else {
-      extrasBox.hidden = true;
-    }
-
-    // Hero overlay badges
+    // Hero overlay badges (Lock + Cabin/Outside Temp + Charging + Climate)
     const locked = isLocked(v.body.doorLocks);
     const hvacActive = isActiveHvac(v.hvac.power);
+    const inTemp = fmtTemp(v.cabin.interiorTemp);
+    const exTemp = v.cabin.exteriorTempGlitch ? 'Sensor Glitch' : fmtTemp(v.cabin.exteriorTemp);
+
     $('hero-lock-badge').textContent = locked ? 'Locked' : 'Unlocked';
     $('hero-lock-badge').className = `status-chip ${locked ? '' : 'chip-warn'}`;
+
+    const heroTempBadge = $('hero-temp-badge');
+    if (inTemp !== '--' || exTemp !== '--') {
+      heroTempBadge.hidden = false;
+      heroTempBadge.textContent = `${inTemp} in \u00B7 ${exTemp} out`;
+    } else {
+      heroTempBadge.hidden = true;
+    }
+
     $('hero-charge-badge').hidden = !chargingNow;
     $('hero-charge-badge').textContent = chargingNow
       ? `Charging ${v.charging.rateKw ? v.charging.rateKw.toFixed(1) + ' kW' : ''}`
@@ -501,6 +490,12 @@
     $('btn-toggle-lock').classList.toggle('is-active', !locked);
     $('lbl-toggle-lock').textContent = locked ? 'Unlock' : 'Lock';
     $('sub-toggle-lock').textContent = locked ? 'Locked' : 'Unlocked';
+    const lockIconEl = $('icon-toggle-lock');
+    if (lockIconEl) {
+      lockIconEl.innerHTML = locked
+        ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>'
+        : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 7.6-1.7"/></svg>';
+    }
 
     $('btn-toggle-climate').classList.toggle('is-active', hvacActive);
     $('sub-toggle-climate').textContent = hvacActive ? 'Active' : 'Off';
@@ -520,8 +515,6 @@
     $('sub-wake').textContent = formatPowerState(v.system.powerState);
 
     // Overview Closures & Temps
-    const inTemp = fmtTemp(v.cabin.interiorTemp);
-    const exTemp = v.cabin.exteriorTempGlitch ? 'Sensor Glitch' : fmtTemp(v.cabin.exteriorTemp);
     $('cabin-temps-summary').textContent = `${inTemp} in / ${exTemp} out`;
     $('ov-temps').textContent = `${inTemp} cabin \u00B7 ${exTemp} outside`;
 
@@ -949,7 +942,7 @@
     wrap.innerHTML = favs
       .map(
         (f, i) =>
-          `<button type="button" class="trip-chip" data-fav-idx="${i}">&#9992; ${escapeHtml(f.label)}</button>`
+          `<button type="button" class="trip-chip" data-fav-idx="${i}"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.686-6-10a6 6 0 1 1 12 0c0 4.314-6 10-6 10z"/><circle cx="12" cy="11" r="2"/></svg>${escapeHtml(f.label)}</button>`
       )
       .join('');
     wrap.querySelectorAll('.trip-chip').forEach((btn) => {
