@@ -20,8 +20,9 @@
     extras: null,
     rawRedacted: null,
     vinRevealed: false,
-    targetTempC: 21, // ~70 F
+    targetTempC: 22.2, // 72 F
     autoRefreshTimer: null,
+    autoRefreshMode: null, // null | 'climate' | 'normal'
     prefs: {
       unit: 'mi', // 'mi' | 'km'
       autoRefresh: false,
@@ -712,11 +713,34 @@
     $('hero-lock-badge').textContent = locked ? 'Locked' : 'Unlocked';
     $('hero-lock-badge').className = `status-chip ${locked ? '' : 'chip-warn'}`;
 
+    const targetTempLabel =
+      state.prefs.unit === 'mi'
+        ? `${Math.round((state.targetTempC * 9) / 5 + 32)}\u00B0F`
+        : `${state.targetTempC.toFixed(1)}\u00B0C`;
+    const inTempC =
+      v.cabin && v.cabin.interiorTemp && v.cabin.interiorTemp.c !== null && v.cabin.interiorTemp.c !== undefined
+        ? v.cabin.interiorTemp.c
+        : null;
+    let climateDir = 'holding';
+    if (inTempC !== null && inTempC < state.targetTempC - 0.5) climateDir = 'heating';
+    else if (inTempC !== null && inTempC > state.targetTempC + 0.5) climateDir = 'cooling';
+    const climateDirWord =
+      climateDir === 'heating' ? 'Heating' : climateDir === 'cooling' ? 'Cooling' : 'Holding';
+
     $('hero-charge-badge').hidden = !chargingNow;
     $('hero-charge-badge').textContent = chargingNow
       ? `Charging ${v.charging.rateKw ? v.charging.rateKw.toFixed(1) + ' kW' : ''}`
       : 'Charging';
-    $('hero-climate-badge').hidden = !hvacActive;
+
+    const heroClimBadge = $('hero-climate-badge');
+    heroClimBadge.hidden = !hvacActive;
+    if (hvacActive) {
+      const fromPart = inTemp !== '--' ? `${inTemp} \u2192 ` : '';
+      heroClimBadge.textContent = `${climateDirWord} ${fromPart}${targetTempLabel}`;
+      heroClimBadge.className = `status-chip ${
+        climateDir === 'heating' ? 'chip-heat' : climateDir === 'cooling' ? 'chip-cool' : 'chip-accent'
+      }`;
+    }
 
     // Quick Action Tiles
     $('btn-toggle-lock').classList.toggle('is-active', !locked);
@@ -729,8 +753,13 @@
         : '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 7.6-1.7"/></svg>';
     }
 
-    $('btn-toggle-climate').classList.toggle('is-active', hvacActive);
-    $('sub-toggle-climate').textContent = hvacActive ? 'Active' : 'Off';
+    const climBtn = $('btn-toggle-climate');
+    climBtn.classList.toggle('is-active', hvacActive);
+    climBtn.classList.toggle('is-heating', hvacActive && climateDir === 'heating');
+    climBtn.classList.toggle('is-cooling', hvacActive && climateDir === 'cooling');
+    $('sub-toggle-climate').textContent = hvacActive
+      ? `${climateDirWord} \u00B7 ${targetTempLabel}`
+      : 'Off';
 
     const keylessActive = isEnumOn(v.system.keylessDriving) || String(v.system.keylessDriving) === '1';
     if ($('btn-toggle-keyless')) {
@@ -888,8 +917,18 @@
     if (hvacPowerStr.includes('KEEP') || hvacPowerStr === '6') climateMode = 'keep';
     else if (hvacActive) climateMode = 'precondition';
 
-    $('hvac-power-badge').textContent = hvacActive ? formatLabel(v.hvac.power) : 'Off';
-    $('hvac-power-badge').className = `status-chip ${hvacActive ? 'chip-accent' : ''}`;
+    $('hvac-power-badge').textContent = hvacActive
+      ? `${climateDirWord} \u2192 ${targetTempLabel}`
+      : 'Off';
+    $('hvac-power-badge').className = `status-chip ${
+      !hvacActive
+        ? ''
+        : climateDir === 'heating'
+          ? 'chip-heat'
+          : climateDir === 'cooling'
+            ? 'chip-cool'
+            : 'chip-accent'
+    }`;
     $('clim-interior').textContent = inTemp;
     $('clim-exterior').textContent = exTemp;
     renderTargetTemp();
@@ -1038,6 +1077,7 @@
     renderRawJson();
     renderSnapshots();
     renderFavTrips();
+    syncAutoRefresh();
   }
 
   function renderTargetTemp() {
@@ -1379,7 +1419,7 @@
     return nextList.map((v) => mergeVehicleWithLastGood(prevById.get(v.vehicleId), v));
   }
 
-  async function refreshVehicles(silent = false) {
+  async function refreshVehicles(silent = false, opts = {}) {
     if (state.demo) {
       DEMO_VEHICLE.system.lastUpdatedMs = Date.now();
       renderAll();
@@ -1391,6 +1431,27 @@
     const btn = $('refresh-btn');
     btn.classList.add('is-refreshing');
     try {
+      const activeVeh = currentVehicle();
+      if (opts && opts.wake && activeVeh && activeVeh.vehicleId) {
+        try {
+          const wData = await apiPost('/api/command', {
+            idToken: state.session.idToken,
+            refreshToken: state.session.refreshToken,
+            expiryTimeSec: state.session.expiryTimeSec,
+            region: state.region,
+            vehicleId: activeVeh.vehicleId,
+            command: 'wakeup',
+            params: {},
+            autoWake: false,
+          });
+          if (wData && wData.session) {
+            state.session = wData.session;
+          }
+          await new Promise((r) => setTimeout(r, 1200));
+        } catch {
+          // Proceed with refresh even if wake returns non-fatal error
+        }
+      }
       const data = await apiPost('/api/refresh', {
         idToken: state.session.idToken,
         refreshToken: state.session.refreshToken,
@@ -1686,6 +1747,7 @@
     if (state.autoRefreshTimer) {
       clearInterval(state.autoRefreshTimer);
       state.autoRefreshTimer = null;
+      state.autoRefreshMode = null;
     }
     $('main-view').hidden = true;
     $('auth-view').hidden = false;
@@ -1693,11 +1755,29 @@
   }
 
   function syncAutoRefresh() {
+    const v = currentVehicle();
+    const climateRunning = Boolean(v && v.hvac && isActiveHvac(v.hvac.power));
+    let desiredMode = null;
+    if (!state.demo && state.session) {
+      if (climateRunning) desiredMode = 'climate';
+      else if (state.prefs.autoRefresh) desiredMode = 'normal';
+    }
+    if (desiredMode === state.autoRefreshMode && (desiredMode === null || state.autoRefreshTimer)) {
+      return;
+    }
     if (state.autoRefreshTimer) {
       clearInterval(state.autoRefreshTimer);
       state.autoRefreshTimer = null;
     }
-    if (state.prefs.autoRefresh && !state.demo && state.session) {
+    state.autoRefreshMode = desiredMode;
+    if (desiredMode === 'climate') {
+      // Refresh every 45s (at least once a minute) and wake the car while cabin climate is running
+      state.autoRefreshTimer = setInterval(() => {
+        if (document.visibilityState === 'visible') {
+          refreshVehicles(true, { wake: true });
+        }
+      }, 45000);
+    } else if (desiredMode === 'normal') {
       state.autoRefreshTimer = setInterval(() => {
         if (document.visibilityState === 'visible') {
           refreshVehicles(true);
@@ -1855,11 +1935,21 @@
 
     // Climate stepper & HIG mode segmented control
     $('temp-down-btn').addEventListener('click', () => {
-      state.targetTempC = Math.max(15, Number((state.targetTempC - 0.5).toFixed(1)));
+      if (state.prefs.unit === 'mi') {
+        const nextF = Math.max(59, Math.round((state.targetTempC * 9) / 5 + 32) - 1);
+        state.targetTempC = Number((((nextF - 32) * 5) / 9).toFixed(1));
+      } else {
+        state.targetTempC = Math.max(15, Number((state.targetTempC - 0.5).toFixed(1)));
+      }
       renderTargetTemp();
     });
     $('temp-up-btn').addEventListener('click', () => {
-      state.targetTempC = Math.min(30, Number((state.targetTempC + 0.5).toFixed(1)));
+      if (state.prefs.unit === 'mi') {
+        const nextF = Math.min(86, Math.round((state.targetTempC * 9) / 5 + 32) + 1);
+        state.targetTempC = Number((((nextF - 32) * 5) / 9).toFixed(1));
+      } else {
+        state.targetTempC = Math.min(30, Number((state.targetTempC + 0.5).toFixed(1)));
+      }
       renderTargetTemp();
     });
     document.querySelectorAll('[data-climate-mode]').forEach((btn) => {
@@ -1978,7 +2068,7 @@
       const vehicleId = (v && v.vehicleId && !state.demo) ? v.vehicleId : '';
       const region = state.region || 'us';
       const unit = state.prefs.unit || 'mi';
-      const defaultTempC = state.targetTempC || 21;
+      const defaultTempC = state.targetTempC || 22.2;
       const paintFile = resolvePaintAsset(v, 'cutout');
       const heroImageUrl = `https://noahric.dev/lucid/assets/${paintFile}`;
 
@@ -2106,11 +2196,57 @@ function isColdBattery(v) {
   return hasColdUnavail || (extC !== null && extC <= coldC);
 }
 
-async function fetchLiveVehicle(cache) {
+function formatTargetTempShort() {
+  const c = Number(CONFIG.climateTempC || 22.2);
+  if (CONFIG.unit === "mi") {
+    return Math.round((c * 9) / 5 + 32) + "\u00B0";
+  }
+  return c.toFixed(1) + "\u00B0";
+}
+
+function getClimateDirection(v) {
+  const targetC = Number(CONFIG.climateTempC || 22.2);
+  const inC =
+    v && v.cabin && v.cabin.interiorTemp && v.cabin.interiorTemp.c !== null && v.cabin.interiorTemp.c !== undefined
+      ? v.cabin.interiorTemp.c
+      : null;
+  if (inC !== null && inC < targetC - 0.5) return "heating";
+  if (inC !== null && inC > targetC + 0.5) return "cooling";
+  return "holding";
+}
+
+function waitMs(ms) {
+  return new Promise((resolve) => {
+    try {
+      Timer.schedule(ms, false, resolve);
+    } catch (e) {
+      resolve();
+    }
+  });
+}
+
+async function fetchLiveVehicle(cache, wakeCar) {
   if (!CONFIG.refreshToken) {
     throw new Error("Sign in at noahric.dev/lucid first, then copy the widget script from Specs & API.");
   }
-  const sess = cache.session || {};
+  let sess = cache.session || {};
+  const wakeId = CONFIG.vehicleId || (cache.vehicle && cache.vehicle.vehicleId);
+  if (wakeCar && wakeId) {
+    try {
+      const wRes = await apiPost("/api/command", {
+        idToken: sess.idToken || "",
+        refreshToken: sess.refreshToken || CONFIG.refreshToken,
+        expiryTimeSec: sess.expiryTimeSec || 0,
+        region: CONFIG.region,
+        vehicleId: wakeId,
+        command: "wakeup",
+        params: {},
+        autoWake: false,
+      });
+      if (wRes && wRes.session) sess = wRes.session;
+      await waitMs(1200);
+    } catch (e) {}
+  }
   const data = await apiPost("/api/refresh", {
     idToken: sess.idToken || "",
     refreshToken: sess.refreshToken || CONFIG.refreshToken,
@@ -2196,7 +2332,15 @@ async function runAction(actionName) {
     const active = isClimateActive(v);
     command = active ? "climate_off" : "climate_on";
     if (!active) params = { tempC: CONFIG.climateTempC };
-    toastBody = active ? "Cabin climate turned off" : "Cabin climate started";
+    const dir = getClimateDirection(v);
+    const targetStr = formatTargetTempShort() + (CONFIG.unit === "mi" ? "F" : "C");
+    toastBody = active
+      ? "Cabin climate turned off"
+      : dir === "heating"
+        ? "Heating cabin to " + targetStr
+        : dir === "cooling"
+          ? "Cooling cabin to " + targetStr
+          : "Cabin climate set to " + targetStr;
   } else if (actionName === "toggle_keyless") {
     const active = isKeylessActive(v);
     command = active ? "keyless_driving_off" : "keyless_driving_on";
@@ -2313,18 +2457,32 @@ function formatEtaShort(mins) {
   return h12 + ":" + m + ampm;
 }
 
-function addActionButton(parentStack, symbolName, fallbackSymbol, label, active, actionKey) {
+function addActionButton(parentStack, symbolName, fallbackSymbol, label, active, actionKey, tone) {
   const btn = parentStack.addStack();
   btn.layoutHorizontally();
   btn.centerAlignContent();
   btn.cornerRadius = 11;
-  btn.backgroundColor = active
-    ? dyn("#b88d44", "#e6c896", 0.18, 0.28)
-    : dyn("#0f172a", "#ffffff", 0.06, 0.14);
+  let bg = dyn("#0f172a", "#ffffff", 0.06, 0.14);
+  let border = dyn("#0f172a", "#ffffff", 0.12, 0.20);
+  let fg = dyn("#14171f", "#ffffff");
+  if (active) {
+    if (tone === "heat") {
+      bg = dyn("#ea580c", "#fb923c", 0.16, 0.28);
+      border = dyn("#ea580c", "#fb923c", 0.45, 0.65);
+      fg = dyn("#c2410c", "#fdba74");
+    } else if (tone === "cool") {
+      bg = dyn("#0284c7", "#38bdf8", 0.16, 0.28);
+      border = dyn("#0284c7", "#7dd3fc", 0.45, 0.65);
+      fg = dyn("#0369a1", "#bae6fd");
+    } else {
+      bg = dyn("#b88d44", "#e6c896", 0.18, 0.28);
+      border = dyn("#a87d36", "#f0d7a8", 0.45, 0.65);
+      fg = dyn("#7d5b1f", "#f5dfb8");
+    }
+  }
+  btn.backgroundColor = bg;
   btn.borderWidth = 1;
-  btn.borderColor = active
-    ? dyn("#a87d36", "#f0d7a8", 0.45, 0.65)
-    : dyn("#0f172a", "#ffffff", 0.12, 0.20);
+  btn.borderColor = border;
   btn.setPadding(7, 6, 7, 6);
   btn.size = new Size(0, 34);
   if (typeof btn.setAction === "function") {
@@ -2333,7 +2491,6 @@ function addActionButton(parentStack, symbolName, fallbackSymbol, label, active,
     btn.url = URLScheme.forRunningScript() + "?action=" + encodeURIComponent(actionKey);
   }
 
-  const fg = active ? dyn("#7d5b1f", "#f5dfb8") : dyn("#14171f", "#ffffff");
   btn.addSpacer();
   const sym = SFSymbol.named(symbolName) || SFSymbol.named(fallbackSymbol);
   if (sym) {
@@ -2355,7 +2512,6 @@ async function buildWidget(v, stale, updatedAt) {
   const w = new ListWidget();
   w.url = CONFIG.appUrl;
   w.setPadding(12, 14, 12, 14);
-  w.refreshAfterDate = new Date(Date.now() + 1000 * 60 * 10);
 
   const grad = new LinearGradient();
   grad.locations = [0, 1];
@@ -2363,6 +2519,7 @@ async function buildWidget(v, stale, updatedAt) {
   w.backgroundGradient = grad;
 
   if (!v) {
+    w.refreshAfterDate = new Date(Date.now() + 1000 * 60 * 10);
     const t = w.addText("Gravity");
     t.font = Font.boldSystemFont(16);
     t.textColor = dyn("#14171f", "#ffffff");
@@ -2394,7 +2551,12 @@ async function buildWidget(v, stale, updatedAt) {
       : 0;
   const locked = isLocked(v);
   const climateOn = isClimateActive(v);
+  const climateDir = getClimateDirection(v);
+  const targetShort = formatTargetTempShort();
   const keylessOn = isKeylessActive(v);
+
+  // Request 1-minute refresh cadence while cabin climate is running (10 min otherwise)
+  w.refreshAfterDate = new Date(Date.now() + 1000 * 60 * (climateOn ? 1 : 10));
 
   const heroImg = isSmall ? null : await loadHeroImage();
 
@@ -2501,7 +2663,7 @@ async function buildWidget(v, stale, updatedAt) {
 
   left.addSpacer(5);
 
-  // Dynamic Status Line: live Charging countdown, or Lock + "x in / y out"
+  // Dynamic Status Line: Charging countdown, active Heating/Cooling progress, or Lock + "x in / y out"
   const statusRow = left.addStack();
   statusRow.layoutHorizontally();
   statusRow.centerAlignContent();
@@ -2536,6 +2698,35 @@ async function buildWidget(v, stale, updatedAt) {
       etaDate.lineLimit = 1;
       etaDate.minimumScaleFactor = 0.72;
     }
+  } else if (climateOn) {
+    const isHeat = climateDir === "heating";
+    const isCool = climateDir === "cooling";
+    const climColor = isHeat
+      ? dyn("#c2410c", "#fb923c")
+      : isCool
+        ? dyn("#0284c7", "#7dd3fc")
+        : dyn("#967236", "#ebd3a8");
+    const climSym = SFSymbol.named(isHeat ? "flame.fill" : isCool ? "snowflake" : "fan.fill");
+    if (climSym) {
+      climSym.applyMediumWeight();
+      const climImg = statusRow.addImage(climSym.image);
+      climImg.imageSize = new Size(10, 10);
+      climImg.tintColor = climColor;
+      statusRow.addSpacer(4);
+    }
+    const inShort = formatTempShort(v.cabin && v.cabin.interiorTemp);
+    const outShort = v.cabin && !v.cabin.exteriorTempGlitch ? formatTempShort(v.cabin.exteriorTemp) : null;
+    const word = isHeat ? "Heating" : isCool ? "Cooling" : "Climate";
+    const prog = inShort ? inShort + "→" + targetShort : targetShort;
+    const parts = [];
+    if (!locked) parts.push("Unlocked");
+    parts.push(word + " " + prog);
+    if (outShort) parts.push(outShort + " out");
+    const climLine = statusRow.addText(parts.join(" · "));
+    climLine.font = Font.semiboldSystemFont(10.5);
+    climLine.textColor = climColor;
+    climLine.lineLimit = 1;
+    climLine.minimumScaleFactor = 0.72;
   } else {
     const lockSym = SFSymbol.named(locked ? "lock.fill" : "lock.open.fill");
     if (lockSym) {
@@ -2587,13 +2778,23 @@ async function buildWidget(v, stale, updatedAt) {
       !locked,
       "toggle_lock"
     );
+    const climBtnSym = climateOn
+      ? (climateDir === "heating" ? "flame.fill" : climateDir === "cooling" ? "snowflake" : "fan.fill")
+      : "fan.fill";
+    const climBtnLabel = climateOn
+      ? (climateDir === "heating" ? "Heat " + targetShort : climateDir === "cooling" ? "Cool " + targetShort : "On · " + targetShort)
+      : "Climate";
+    const climBtnTone = climateOn
+      ? (climateDir === "heating" ? "heat" : climateDir === "cooling" ? "cool" : "gold")
+      : null;
     addActionButton(
       actions,
+      climBtnSym,
       "fan.fill",
-      "snowflake",
-      "Climate",
+      climBtnLabel,
       climateOn,
-      "toggle_climate"
+      "toggle_climate",
+      climBtnTone
     );
     addActionButton(
       actions,
@@ -2615,10 +2816,11 @@ const action = widgetActionId || queryAction;
 let cache = loadCache();
 let stale = false;
 let justActed = false;
+const wakeForClimate = Boolean(cache.vehicle && isClimateActive(cache.vehicle));
 
 if (action === "refresh") {
   try {
-    cache = await fetchLiveVehicle(cache);
+    cache = await fetchLiveVehicle(cache, wakeForClimate);
     cache.lastActionAt = 0;
     saveCache(cache);
   } catch (err) {
@@ -2640,7 +2842,7 @@ if (action === "refresh") {
   justActed = Boolean(cache.vehicle && cache.lastActionAt && (Date.now() - cache.lastActionAt < 15000));
   if (!justActed) {
     try {
-      cache = await fetchLiveVehicle(cache);
+      cache = await fetchLiveVehicle(cache, wakeForClimate);
     } catch (err) {
       stale = true;
     }
