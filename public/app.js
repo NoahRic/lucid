@@ -27,6 +27,7 @@
       autoWake: true,
       customApiUrl: '',
       paintColor: 'auto',
+      appearance: 'auto',
     },
   };
 
@@ -55,8 +56,8 @@
       estimatedRangeMi: 306.0,
       epaRangeKm: 550.4,
       epaRangeMi: 342.0,
-      unavailableRangeKm: 4.8,
-      unavailableRangeMi: 3.0,
+      unavailableRangeKm: 0,
+      unavailableRangeMi: 0,
       fullEstimatedRangeMi: 392,
       fullEpaRangeMi: 438,
       impliedMiPerKwh: 3.29,
@@ -79,13 +80,14 @@
       healthWarning: 'WARNING_OFF',
       lowChargeWarning: 'WARNING_OFF',
       criticalChargeWarning: 'WARNING_OFF',
-      unavailableChargePercent: 0.8,
+      unavailableChargePercent: 0,
       preconditioningStatus: 'BATTERY_PRECON_OFF',
       preconditioningTimeRemaining: null,
       cellType: 'BATTERY_CELL_TYPE_PANA_2170M',
       packType: 'BATTERY_PACK_TYPE_UNKNOWN',
       maxCellTemp: { c: 22.5, f: 72.5 },
       minCellTemp: { c: 20.8, f: 69.4 },
+      coldBattery: false,
       bmuVersion: '3.4.12',
     },
     charging: {
@@ -386,9 +388,19 @@
     }
   }
 
+  function resolveAppearance(v) {
+    if (state.prefs.appearance === 'stealth' || state.prefs.appearance === 'platinum') {
+      return state.prefs.appearance;
+    }
+    const look = String((v && v.config && v.config.look) || '').toUpperCase();
+    if (look.includes('PLATINUM') || look === '1') return 'platinum';
+    return 'stealth';
+  }
+
   function resolvePaintAsset(v) {
+    const appearance = resolveAppearance(v);
     const map = {
-      green: 'gravity-green.jpg',
+      green: appearance === 'platinum' ? 'gravity-green-platinum.jpg' : 'gravity-green-stealth.jpg',
       white: 'gravity-white.jpg',
       grey: 'gravity-grey.jpg',
       silver: 'gravity-silver.jpg',
@@ -405,6 +417,26 @@
     if (raw.includes('TITANIUM') || raw.includes('SILVER') || raw.includes('LUNAR') || raw === '10' || raw === '4') return map.silver;
     if (raw.includes('BRONZE') || raw.includes('GOLD') || raw.includes('SUPERNOVA') || raw === '12' || raw === '1') return map.bronze;
     return map.black;
+  }
+
+  function isColdBattery(v) {
+    if (!v || !v.battery) return false;
+    if (v.battery.coldBattery === true) return true;
+    const COLD_C = 4.5;
+    const minC = v.battery.minCellTemp && v.battery.minCellTemp.c !== null && v.battery.minCellTemp.c !== undefined
+      ? v.battery.minCellTemp.c
+      : null;
+    const unavailKm = v.range && v.range.unavailableRangeKm !== null && v.range.unavailableRangeKm !== undefined
+      ? v.range.unavailableRangeKm
+      : null;
+    const hasColdUnavail = unavailKm !== null && unavailKm >= 1.0;
+    if (minC !== null) {
+      return minC <= COLD_C || (hasColdUnavail && minC <= 15);
+    }
+    const extC = v.cabin && !v.cabin.exteriorTempGlitch && v.cabin.exteriorTemp && v.cabin.exteriorTemp.c !== null
+      ? v.cabin.exteriorTemp.c
+      : null;
+    return hasColdUnavail || (extC !== null && extC <= COLD_C);
   }
 
   function renderAll() {
@@ -479,6 +511,9 @@
     const chargingNow = isChargingState(v.charging.state);
 
     $('hero-soc-pct').textContent = soc !== null ? `${Math.floor(soc)}%` : '--%';
+    if ($('hero-cold-badge')) {
+      $('hero-cold-badge').hidden = !isColdBattery(v);
+    }
     $('hero-kwh-ratio').textContent =
       v.battery.kwhr !== null && v.battery.capacityKwhr !== null
         ? `${v.battery.kwhr.toFixed(1)} / ${v.battery.capacityKwhr.toFixed(1)} kWh`
@@ -1141,6 +1176,7 @@
         unavailableChargePercent: next.battery.unavailableChargePercent ?? prev.battery.unavailableChargePercent,
         minCellTemp: next.battery.minCellTemp ?? prev.battery.minCellTemp,
         maxCellTemp: next.battery.maxCellTemp ?? prev.battery.maxCellTemp,
+        coldBattery: next.battery.coldBattery ?? prev.battery.coldBattery,
       };
       merged.range = {
         ...next.range,
@@ -1471,6 +1507,7 @@
     $('pref-auto-refresh').checked = state.prefs.autoRefresh;
     $('pref-auto-wake').checked = state.prefs.autoWake;
     if ($('pref-paint-color')) $('pref-paint-color').value = state.prefs.paintColor || 'auto';
+    if ($('pref-appearance')) $('pref-appearance').value = state.prefs.appearance || 'auto';
     $('pref-api-url').value = state.prefs.customApiUrl || '';
     renderAll();
     syncAutoRefresh();
@@ -1799,6 +1836,7 @@ const CONFIG = {
   refreshToken: ${JSON.stringify(refreshToken)},
   unit: ${JSON.stringify(unit)}, // "mi" or "km"
   climateTempC: ${JSON.stringify(defaultTempC)},
+  coldBatteryTempC: 4.5, // ~40°F cell temp threshold (or BMS unavailable_range >= 1 km)
   autoWake: true,
 };
 
@@ -1885,6 +1923,26 @@ function isCharging(v) {
   return s === "8" || (s.includes("CHARGING") && !s.includes("NOT") && !s.includes("STOP"));
 }
 
+function isColdBattery(v) {
+  if (!v || !v.battery) return false;
+  if (v.battery.coldBattery === true) return true;
+  const coldC = typeof CONFIG.coldBatteryTempC === "number" ? CONFIG.coldBatteryTempC : 4.5;
+  const minC = v.battery.minCellTemp && v.battery.minCellTemp.c !== null && v.battery.minCellTemp.c !== undefined
+    ? v.battery.minCellTemp.c
+    : null;
+  const unavailKm = v.range && v.range.unavailableRangeKm !== null && v.range.unavailableRangeKm !== undefined
+    ? v.range.unavailableRangeKm
+    : null;
+  const hasColdUnavail = unavailKm !== null && unavailKm >= 1.0;
+  if (minC !== null) {
+    return minC <= coldC || (hasColdUnavail && minC <= 15);
+  }
+  const extC = v.cabin && !v.cabin.exteriorTempGlitch && v.cabin.exteriorTemp && v.cabin.exteriorTemp.c !== null
+    ? v.cabin.exteriorTemp.c
+    : null;
+  return hasColdUnavail || (extC !== null && extC <= coldC);
+}
+
 async function fetchLiveVehicle(cache) {
   if (!CONFIG.refreshToken) {
     throw new Error("Sign in at noahric.dev/lucid first, then copy the widget script from Specs & API.");
@@ -1914,6 +1972,9 @@ async function fetchLiveVehicle(cache) {
             chargePercent: chosen.battery.chargePercent ?? prev.battery.chargePercent,
             kwhr: chosen.battery.kwhr ?? prev.battery.kwhr,
             capacityKwhr: chosen.battery.capacityKwhr ?? prev.battery.capacityKwhr,
+            minCellTemp: chosen.battery.minCellTemp ?? prev.battery.minCellTemp,
+            maxCellTemp: chosen.battery.maxCellTemp ?? prev.battery.maxCellTemp,
+            coldBattery: chosen.battery.coldBattery ?? prev.battery.coldBattery,
           },
           range: {
             ...chosen.range,
@@ -1921,6 +1982,8 @@ async function fetchLiveVehicle(cache) {
             estimatedRangeMi: chosen.range.estimatedRangeMi ?? prev.range.estimatedRangeMi,
             epaRangeKm: chosen.range.epaRangeKm ?? prev.range.epaRangeKm,
             epaRangeMi: chosen.range.epaRangeMi ?? prev.range.epaRangeMi,
+            unavailableRangeKm: chosen.range.unavailableRangeKm ?? prev.range.unavailableRangeKm,
+            unavailableRangeMi: chosen.range.unavailableRangeMi ?? prev.range.unavailableRangeMi,
           },
         };
       }
@@ -2016,7 +2079,7 @@ async function runAction(actionName) {
   return current;
 }
 
-function drawSocBar(pct, limitPct, charging, width) {
+function drawSocBar(pct, limitPct, charging, width, coldBattery, unavailPct) {
   const w = width || 156;
   const h = 7;
   const ctx = new DrawContext();
@@ -2036,6 +2099,16 @@ function drawSocBar(pct, limitPct, charging, width) {
   ctx.addPath(fill);
   ctx.setFillColor(new Color(charging ? "#63c497" : "#d9bc8c"));
   ctx.fillPath();
+
+  // When cold-soaked with unavailable range, tint the locked-away portion icy blue like the Lucid app
+  if (coldBattery && unavailPct > 0 && fillW > 8) {
+    const coldW = Math.max(4, Math.min(fillW * 0.45, (unavailPct / 100) * w));
+    const coldPath = new Path();
+    coldPath.addRoundedRect(new Rect(fillW - coldW, 1, coldW, h - 2), 3, 3);
+    ctx.addPath(coldPath);
+    ctx.setFillColor(new Color("#7dd3fc"));
+    ctx.fillPath();
+  }
 
   // Only draw the charge-limit tick when the API reports a real cap below 100%
   if (limitPct !== null && limitPct !== undefined && limitPct >= 50 && limitPct < 100) {
@@ -2133,6 +2206,15 @@ async function buildWidget(v, stale) {
       ? v.charging.limitPercent
       : null;
   const charging = isCharging(v);
+  const cold = isColdBattery(v);
+  const unavailKm = v.range && v.range.unavailableRangeKm !== null && v.range.unavailableRangeKm >= 1.0
+    ? v.range.unavailableRangeKm
+    : 0;
+  const epaKm = v.range && v.range.epaRangeKm ? v.range.epaRangeKm : 0;
+  const unavailPct =
+    unavailKm > 0 && epaKm > 0 && typeof soc === "number"
+      ? Math.min(soc, (unavailKm / (epaKm + unavailKm)) * soc)
+      : 0;
   const locked = isLocked(v);
   const climateOn = isClimateActive(v);
   const keylessOn = isKeylessActive(v);
@@ -2168,7 +2250,7 @@ async function buildWidget(v, stale) {
 
   left.addSpacer(2);
 
-  // Hero Estimated Range + Battery %
+  // Hero Estimated Range + Battery % (+ icy-blue snowflake when battery is cold)
   const rangeRow = left.addStack();
   rangeRow.layoutHorizontally();
   rangeRow.bottomAlignContent();
@@ -2188,12 +2270,24 @@ async function buildWidget(v, stale) {
   socTxt.textColor = charging ? new Color("#63c497") : new Color("#ebd3a8");
   socTxt.lineLimit = 1;
   socTxt.minimumScaleFactor = 0.8;
+  if (cold) {
+    rangeRow.addSpacer(3);
+    const snowSym = SFSymbol.named("snowflake");
+    if (snowSym) {
+      snowSym.applyMediumWeight();
+      const snowWrap = rangeRow.addStack();
+      snowWrap.setPadding(0, 0, 2, 0);
+      const snowImg = snowWrap.addImage(snowSym.image);
+      snowImg.imageSize = new Size(12.5, 12.5);
+      snowImg.tintColor = new Color("#7dd3fc");
+    }
+  }
 
   left.addSpacer(4);
 
-  // Thin SoC progress bar (only shows charge-limit tick when real limit < 100%)
+  // Thin SoC progress bar (shows icy-blue cold cap if cold-limited; charge-limit tick only when real limit < 100%)
   const barW = isSmall ? 124 : 156;
-  const barImg = left.addImage(drawSocBar(soc, limitPct, charging, barW));
+  const barImg = left.addImage(drawSocBar(soc, limitPct, charging, barW, cold, unavailPct));
   barImg.imageSize = new Size(barW, 7);
 
   left.addSpacer(5);
@@ -2394,6 +2488,13 @@ Script.complete();
     if ($('pref-paint-color')) {
       $('pref-paint-color').addEventListener('change', (e) => {
         state.prefs.paintColor = e.target.value || 'auto';
+        savePrefs();
+        renderAll();
+      });
+    }
+    if ($('pref-appearance')) {
+      $('pref-appearance').addEventListener('change', (e) => {
+        state.prefs.appearance = e.target.value || 'auto';
         savePrefs();
         renderAll();
       });

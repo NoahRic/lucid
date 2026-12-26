@@ -802,6 +802,24 @@ select:focus {
   min-width: 0;
 }
 
+.soc-pct-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cold-battery-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #7dd3fc;
+  filter: drop-shadow(0 0 6px rgba(125, 211, 252, 0.35));
+}
+
+.cold-battery-badge[hidden] {
+  display: none;
+}
+
 .soc-kwh-wrap {
   text-align: right;
 }

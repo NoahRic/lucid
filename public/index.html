@@ -21,7 +21,7 @@
       href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./styles.css?v=20261226n" />
+    <link rel="stylesheet" href="./styles.css?v=20261226o" />
     <script>
       try {
         if (localStorage.getItem('lucid_gravity_session_v1')) {
@@ -214,7 +214,23 @@
                 <div class="soc-meter-block">
                   <div class="soc-header">
                     <div class="soc-pct-wrap">
-                      <span id="hero-soc-pct" class="mono-strong">--%</span>
+                      <div class="soc-pct-line">
+                        <span id="hero-soc-pct" class="mono-strong">--%</span>
+                        <span
+                          id="hero-cold-badge"
+                          class="cold-battery-badge"
+                          title="Cold battery — energy or regen limited until warmed"
+                          aria-label="Cold battery"
+                          hidden
+                        >
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="12" y1="2" x2="12" y2="22" />
+                            <line x1="2" y1="12" x2="22" y2="12" />
+                            <line x1="4.93" y1="4.93" x2="19.07" y2="19.07" />
+                            <line x1="19.07" y1="4.93" x2="4.93" y2="19.07" />
+                          </svg>
+                        </span>
+                      </div>
                       <span class="muted-label">State of Charge</span>
                     </div>
                     <div class="soc-kwh-wrap">
@@ -1009,6 +1025,14 @@
                   </select>
                 </div>
                 <div class="field-group">
+                  <label for="pref-appearance">Exterior Trim / Appearance</label>
+                  <select id="pref-appearance">
+                    <option value="auto" selected>Auto (match vehicle trim)</option>
+                    <option value="stealth">Stealth Appearance</option>
+                    <option value="platinum">Platinum Appearance</option>
+                  </select>
+                </div>
+                <div class="field-group">
                   <label for="pref-api-url">Custom API Endpoint Override (optional)</label>
                   <div class="inline-input-row">
                     <input id="pref-api-url" type="url" placeholder="Default hosted gateway" />
@@ -1075,7 +1099,7 @@
 
     <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-    <script src="./config.js?v=20261226n"></script>
-    <script src="./app.js?v=20261226n"></script>
+    <script src="./config.js?v=20261226o"></script>
+    <script src="./app.js?v=20261226o"></script>
   </body>
 </html>

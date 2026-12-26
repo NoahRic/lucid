@@ -372,6 +372,28 @@ function normalizeVehicle(raw) {
 
   const exteriorTempRaw = toNum(pick(cabin, 'exteriorTemp', 'exterior_temp'));
   const exteriorTempGlitch = exteriorTempRaw !== null && (exteriorTempRaw > 85 || exteriorTempRaw < -50);
+  const exteriorTemp = normalizeTempC(exteriorTempRaw);
+  const maxCellTemp = normalizeTempC(pick(bat, 'maxCellTemp', 'max_cell_temp'));
+  const minCellTemp = normalizeTempC(pick(bat, 'minCellTemp', 'min_cell_temp'));
+
+  const notifications = pick(st, 'notifications') || {};
+  const chargeNotice = cleanEnum(pick(notifications, 'chargingGeneralStatus', 'charging_general_status'));
+  const batChargeNotice = cleanEnum(pick(notifications, 'batteryChargeStatus', 'battery_charge_status'));
+  const tempPreconNotice =
+    String(chargeNotice || '').includes('TEMP_PRECON') ||
+    String(batChargeNotice || '').includes('TEMP_PRECON') ||
+    String(chargeNotice) === '5' ||
+    String(batChargeNotice) === '5';
+
+  // Lucid shows the cold-battery snowflake around <= 4.5°C (~40°F) cell temp or when BMS locks away cold range
+  const COLD_BATTERY_TEMP_C = 4.5;
+  const hasColdUnavailableRange = unavailableRangeKm !== null && unavailableRangeKm >= 1.0;
+  const coldBattery = Boolean(
+    tempPreconNotice ||
+    (minCellTemp !== null
+      ? minCellTemp.c <= COLD_BATTERY_TEMP_C || (hasColdUnavailableRange && minCellTemp.c <= 15)
+      : hasColdUnavailableRange || (exteriorTemp !== null && exteriorTemp.c <= COLD_BATTERY_TEMP_C))
+  );
 
   const powerStateRaw = cleanEnum(pick(st, 'powerState', 'power'));
   const lastUpdatedMs = toNum(pick(st, 'lastUpdatedMs', 'last_updated_ms'));
@@ -434,8 +456,9 @@ function normalizeVehicle(raw) {
       preconditioningTimeRemaining: preconTimeRemaining,
       cellType: cleanEnum(pick(bat, 'batteryCellType', 'battery_cell_type')),
       packType: cleanEnum(pick(bat, 'batteryPackType', 'battery_pack_type')),
-      maxCellTemp: normalizeTempC(pick(bat, 'maxCellTemp', 'max_cell_temp')),
-      minCellTemp: normalizeTempC(pick(bat, 'minCellTemp', 'min_cell_temp')),
+      maxCellTemp,
+      minCellTemp,
+      coldBattery,
       bmuVersion: [
         pick(bat, 'bmuSoftwareVersionMajor', 'bmu_software_version_major'),
         pick(bat, 'bmuSoftwareVersionMinor', 'bmu_software_version_minor'),
