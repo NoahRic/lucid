@@ -21,7 +21,7 @@
       href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./styles.css?v=20261226b" />
+    <link rel="stylesheet" href="./styles.css?v=20261226c" />
     <script>
       try {
         if (localStorage.getItem('lucid_gravity_session_v1')) {
@@ -267,12 +267,12 @@
 
                 <button type="button" class="action-tile" data-cmd="toggle_climate" id="btn-toggle-climate">
                   <span class="action-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M12 3v18" />
-                      <path d="M4.2 7.5l15.6 9" />
-                      <path d="M19.8 7.5l-15.6 9" />
-                      <path d="M9.5 4.5L12 7l2.5-2.5" />
-                      <path d="M9.5 19.5L12 17l2.5 2.5" />
+                    <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                      <circle cx="12" cy="12" r="2.1" />
+                      <path d="M12 9.9C12 6.5 14.5 3.6 16.5 4.6c1.9 1 .4 4.7-2.6 5.6" />
+                      <path d="M14.1 12c3.4 0 6.3 2.5 5.3 4.5-1 1.9-4.7.4-5.6-2.6" />
+                      <path d="M12 14.1c0 3.4-2.5 6.3-4.5 5.3-1.9-1-.4-4.7 2.6-5.6" />
+                      <path d="M9.9 12C6.5 12 3.6 9.5 4.6 7.5c1-1.9 4.7-.4 5.6 2.6" />
                     </svg>
                   </span>
                   <span class="action-title" id="lbl-toggle-climate">Climate</span>
@@ -281,12 +281,13 @@
 
                 <button type="button" class="action-tile" data-cmd="toggle_frunk" id="btn-toggle-frunk">
                   <span class="action-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M3 16h18v-2.5c0-1.1-.8-2-1.9-2.2l-3.6-.6-2.5-3.2H9.5" />
-                      <path d="M3 16l2-5.5L9.5 7.5" />
-                      <path d="M4 9.5L8.5 5.5" />
-                      <circle cx="7" cy="17.5" r="2" />
-                      <circle cx="17" cy="17.5" r="2" />
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M4.3 16.2H3v-2.1c0-.6.5-1.1 1.1-1.2l4.4-.7" />
+                      <path d="M8.5 12.2l2.6-3.7c.4-.5 1-.8 1.6-.8h6.4c.9 0 1.7.7 1.8 1.6l.5 3.3c.1.7.1 1.4.1 2.1v1.5h-1.8" />
+                      <path d="M15.4 16.2H8.6" />
+                      <circle cx="6.5" cy="16.5" r="2.1" />
+                      <circle cx="17.5" cy="16.5" r="2.1" />
+                      <path d="M8.5 12L3.2 7.4" stroke="var(--gold-bright)" stroke-width="2" />
                     </svg>
                   </span>
                   <span class="action-title" id="lbl-toggle-frunk">Frunk</span>
@@ -295,11 +296,13 @@
 
                 <button type="button" class="action-tile" data-cmd="toggle_trunk" id="btn-toggle-trunk">
                   <span class="action-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M21 16H3v-2.5c0-1.1.8-2 1.9-2.2l3.6-.6L11 7.5h3.5" />
-                      <path d="M20 9.5L15.5 5.5" />
-                      <circle cx="7" cy="17.5" r="2" />
-                      <circle cx="17" cy="17.5" r="2" />
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M4.3 16.2H2.8v-2.1c0-.7.5-1.3 1.2-1.4l4.5-.6 2.6-3.6c.4-.5 1-.8 1.6-.8h4.7" />
+                      <path d="M15.4 16.2H8.6" />
+                      <path d="M19.7 16.2H21v-3.2" />
+                      <circle cx="6.5" cy="16.5" r="2.1" />
+                      <circle cx="17.5" cy="16.5" r="2.1" />
+                      <path d="M17.4 7.7L21.8 4.4" stroke="var(--gold-bright)" stroke-width="2" />
                     </svg>
                   </span>
                   <span class="action-title" id="lbl-toggle-trunk">Trunk</span>
@@ -1005,7 +1008,7 @@
 
     <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-    <script src="./config.js?v=20261226b"></script>
-    <script src="./app.js?v=20261226b"></script>
+    <script src="./config.js?v=20261226c"></script>
+    <script src="./app.js?v=20261226c"></script>
   </body>
 </html>
