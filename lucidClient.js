@@ -450,7 +450,9 @@ function normalizeVehicle(raw) {
       sessionMi: validRange(toNum(pick(chg, 'chargeSessionMi', 'charge_session_mi')), 0, 1000),
       sessionKwh: validRange(toNum(pick(chg, 'chargeSessionKwh', 'charge_session_kwh')), 0, 250),
       minutesRemaining: sessionMinutesRemaining,
-      limitPercent: validRange(toNum(pick(chg, 'chargeLimitPercent', 'charge_limit_percent')), 50, 100),
+      limitPercent:
+        validRange(toNum(pick(chg, 'chargeLimitPercent', 'charge_limit_percent', 'chargeLimitPct')), 50, 100) ??
+        validRange(toNum(pick(chg, 'mobileChargingTargetSoeRequest', 'mobile_charging_target_soe_request')), 50, 100),
       cableLock: cleanEnum(pick(chg, 'cableLock', 'cable_lock')),
       rateKw: validRange(toNum(pick(chg, 'chargeRateKwhPrecise', 'charge_rate_kwh_precise')), 0, 500),
       rateMph: validRange(toNum(pick(chg, 'chargeRateMphPrecise', 'charge_rate_mph_precise')), 0, 2500),

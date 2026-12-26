@@ -475,7 +475,7 @@
 
     // SOC & Battery Bar
     const soc = v.battery.chargePercent;
-    const limitPct = v.charging.limitPercent ?? 80;
+    const limitPct = v.charging.limitPercent;
     const chargingNow = isChargingState(v.charging.state);
 
     $('hero-soc-pct').textContent = soc !== null ? `${soc.toFixed(0)}%` : '--%';
@@ -489,7 +489,13 @@
     const socFill = $('soc-fill');
     socFill.style.width = `${Math.max(0, Math.min(100, soc ?? 0))}%`;
     socFill.classList.toggle('is-charging', chargingNow);
-    $('soc-limit-marker').style.left = `${Math.max(0, Math.min(100, limitPct))}%`;
+    const limitMarker = $('soc-limit-marker');
+    if (limitPct !== null && limitPct >= 50 && limitPct < 100) {
+      limitMarker.hidden = false;
+      limitMarker.style.left = `${limitPct}%`;
+    } else {
+      limitMarker.hidden = true;
+    }
 
     const fullEstKm =
       primaryKm !== null && soc && soc > 2 ? (primaryKm / soc) * 100 : null;
@@ -506,7 +512,7 @@
       v.range.unavailableRangeKm !== null && v.range.unavailableRangeKm > 0
         ? `${fmtDist(v.range.unavailableRangeKm, 1)} ${unit}`
         : `0 ${unit}`;
-    $('hero-limit-pct').textContent = `${Math.round(limitPct)}%`;
+    $('hero-limit-pct').textContent = limitPct !== null ? `${Math.round(limitPct)}%` : '--';
 
     // Hero overlay badges
     const locked = isLocked(v.body.doorLocks);
@@ -626,9 +632,9 @@
           })`
         : '--';
 
-    const limitRounded = Math.round(limitPct);
+    const limitRounded = limitPct !== null ? Math.round(limitPct) : 80;
     $('charge-limit-slider').value = String(limitRounded);
-    $('charge-limit-value').textContent = `${limitRounded}%`;
+    $('charge-limit-value').textContent = limitPct !== null ? `${limitRounded}%` : '--';
 
     const swCharging = $('switch-charging');
     const chgNotConnected = String(v.charging.state || '').toUpperCase().includes('NOT_CONNECTED') ||
@@ -1891,29 +1897,39 @@ async function fetchLiveVehicle(cache) {
     vehicles[0] ||
     cache.vehicle;
   const prev = cache.vehicle;
-  if (
-    chosen &&
-    prev &&
-    prev.vehicleId === chosen.vehicleId &&
-    (chosen.bmsSentinel || !chosen.battery || chosen.battery.chargePercent === null)
-  ) {
-    const prevSoc = prev.battery && prev.battery.chargePercent;
-    const prevValid = prevSoc !== null && prevSoc !== undefined && prevSoc >= 0 && prevSoc <= 100;
-    if (prevValid) {
+  if (chosen && prev && prev.vehicleId === chosen.vehicleId) {
+    if (chosen.bmsSentinel || !chosen.battery || chosen.battery.chargePercent === null) {
+      const prevSoc = prev.battery && prev.battery.chargePercent;
+      const prevValid = prevSoc !== null && prevSoc !== undefined && prevSoc >= 0 && prevSoc <= 100;
+      if (prevValid) {
+        chosen = {
+          ...chosen,
+          battery: {
+            ...chosen.battery,
+            chargePercent: chosen.battery.chargePercent ?? prev.battery.chargePercent,
+            kwhr: chosen.battery.kwhr ?? prev.battery.kwhr,
+            capacityKwhr: chosen.battery.capacityKwhr ?? prev.battery.capacityKwhr,
+          },
+          range: {
+            ...chosen.range,
+            estimatedRangeKm: chosen.range.estimatedRangeKm ?? prev.range.estimatedRangeKm,
+            estimatedRangeMi: chosen.range.estimatedRangeMi ?? prev.range.estimatedRangeMi,
+            epaRangeKm: chosen.range.epaRangeKm ?? prev.range.epaRangeKm,
+            epaRangeMi: chosen.range.epaRangeMi ?? prev.range.epaRangeMi,
+          },
+        };
+      }
+    }
+    if (chosen.charging && chosen.charging.limitPercent === null && prev.charging && prev.charging.limitPercent !== null) {
+      chosen = { ...chosen, charging: { ...chosen.charging, limitPercent: prev.charging.limitPercent } };
+    }
+    if (chosen.cabin && prev.cabin && (chosen.cabin.interiorTemp === null || chosen.cabin.exteriorTemp === null)) {
       chosen = {
         ...chosen,
-        battery: {
-          ...chosen.battery,
-          chargePercent: chosen.battery.chargePercent ?? prev.battery.chargePercent,
-          kwhr: chosen.battery.kwhr ?? prev.battery.kwhr,
-          capacityKwhr: chosen.battery.capacityKwhr ?? prev.battery.capacityKwhr,
-        },
-        range: {
-          ...chosen.range,
-          estimatedRangeKm: chosen.range.estimatedRangeKm ?? prev.range.estimatedRangeKm,
-          estimatedRangeMi: chosen.range.estimatedRangeMi ?? prev.range.estimatedRangeMi,
-          epaRangeKm: chosen.range.epaRangeKm ?? prev.range.epaRangeKm,
-          epaRangeMi: chosen.range.epaRangeMi ?? prev.range.epaRangeMi,
+        cabin: {
+          ...chosen.cabin,
+          interiorTemp: chosen.cabin.interiorTemp ?? prev.cabin.interiorTemp,
+          exteriorTemp: chosen.cabin.exteriorTemp ?? prev.cabin.exteriorTemp,
         },
       };
     }
@@ -1989,8 +2005,8 @@ async function runAction(actionName) {
   return current;
 }
 
-function drawSocBar(pct, limitPct, charging) {
-  const w = 156;
+function drawSocBar(pct, limitPct, charging, width) {
+  const w = width || 168;
   const h = 7;
   const ctx = new DrawContext();
   ctx.size = new Size(w, h);
@@ -1998,28 +2014,31 @@ function drawSocBar(pct, limitPct, charging) {
   ctx.respectScreenScale = true;
 
   const track = new Path();
-  track.addRoundedRect(new Rect(0, 1, w, h - 2), 3, 3);
+  track.addRoundedRect(new Rect(0, 1, w, h - 2), 2.5, 2.5);
   ctx.addPath(track);
   ctx.setFillColor(new Color("#ffffff", 0.14));
   ctx.fillPath();
 
-  const fillW = Math.max(4, Math.min(w, (Math.max(0, Math.min(100, pct || 0)) / 100) * w));
+  const fillW = Math.max(4, Math.min(w, (Math.max(0, Math.min(100, Number(pct) || 0)) / 100) * w));
   const fill = new Path();
-  fill.addRoundedRect(new Rect(0, 1, fillW, h - 2), 3, 3);
+  fill.addRoundedRect(new Rect(0, 1, fillW, h - 2), 2.5, 2.5);
   ctx.addPath(fill);
   ctx.setFillColor(new Color(charging ? "#63c497" : "#d9bc8c"));
   ctx.fillPath();
 
-  const limX = Math.max(2, Math.min(w - 3, ((limitPct || 80) / 100) * w));
-  ctx.setFillColor(new Color("#f4f2ee", 0.85));
-  ctx.fillRect(new Rect(limX, 0, 1.5, h));
+  // Only draw the charge-limit tick when the API reports a real cap below 100%
+  if (limitPct !== null && limitPct !== undefined && limitPct >= 50 && limitPct < 100) {
+    const limX = Math.max(2, Math.min(w - 3, (limitPct / 100) * w));
+    ctx.setFillColor(new Color("#f4f2ee", 0.9));
+    ctx.fillRect(new Rect(limX, 0, 1.5, h));
+  }
 
   return ctx.getImage();
 }
 
-function formatTemp(t) {
+function formatTempShort(t) {
   if (!t || t.c === null || t.c === undefined) return null;
-  return CONFIG.unit === "mi" ? Math.round(t.f) + "\\u00B0F" : t.c.toFixed(0) + "\\u00B0C";
+  return (CONFIG.unit === "mi" ? Math.round(t.f) : Math.round(t.c)) + "\\u00B0";
 }
 
 function formatDuration(mins) {
@@ -2028,48 +2047,43 @@ function formatDuration(mins) {
   return Math.floor(mins / 60) + "h " + (mins % 60) + "m";
 }
 
-function formatEta(mins) {
+function formatEtaShort(mins) {
   if (mins === null || mins === undefined) return "";
   const d = new Date(Date.now() + mins * 60000);
   const h = d.getHours();
   const m = String(d.getMinutes()).padStart(2, "0");
-  const ampm = h >= 12 ? "PM" : "AM";
+  const ampm = h >= 12 ? "p" : "a";
   const h12 = h % 12 || 12;
-  return h12 + ":" + m + " " + ampm;
+  return h12 + ":" + m + ampm;
 }
 
-function addActionButton(parentStack, symbolName, fallbackSymbol, label, active, actionKey) {
+function addActionButton(parentStack, symbolName, fallbackSymbol, active, actionKey) {
   const btn = parentStack.addStack();
   btn.layoutHorizontally();
   btn.centerAlignContent();
-  btn.cornerRadius = 11;
-  btn.backgroundColor = active ? new Color("#d9bc8c", 0.22) : new Color("#1a1f29", 0.95);
+  btn.cornerRadius = 12;
+  btn.backgroundColor = active ? new Color("#d9bc8c", 0.24) : new Color("#1a1f29", 0.95);
   btn.borderWidth = 1;
-  btn.borderColor = active ? new Color("#d9bc8c", 0.55) : new Color("#f4f2ee", 0.10);
-  btn.setPadding(7, 10, 7, 10);
+  btn.borderColor = active ? new Color("#d9bc8c", 0.62) : new Color("#f4f2ee", 0.12);
+  btn.setPadding(6, 12, 6, 12);
   btn.size = new Size(0, 34);
   btn.url = URLScheme.forRunningScript() + "?action=" + encodeURIComponent(actionKey);
 
   btn.addSpacer();
-  let sym = SFSymbol.named(symbolName) || SFSymbol.named(fallbackSymbol);
+  const sym = SFSymbol.named(symbolName) || SFSymbol.named(fallbackSymbol);
   if (sym) {
     sym.applyMediumWeight();
     const img = btn.addImage(sym.image);
-    img.imageSize = new Size(14, 14);
+    img.imageSize = new Size(18, 18);
     img.tintColor = active ? new Color("#ebd3a8") : new Color("#f4f2ee");
-    btn.addSpacer(5);
   }
-  const txt = btn.addText(label);
-  txt.font = Font.semiboldSystemFont(11.5);
-  txt.textColor = active ? new Color("#ebd3a8") : new Color("#f4f2ee");
-  txt.lineLimit = 1;
   btn.addSpacer();
 }
 
 async function buildWidget(v, stale) {
   const w = new ListWidget();
   w.url = CONFIG.appUrl;
-  w.setPadding(12, 14, 12, 14);
+  w.setPadding(11, 14, 11, 14);
   w.refreshAfterDate = new Date(Date.now() + 1000 * 60 * 10);
 
   const grad = new LinearGradient();
@@ -2087,45 +2101,48 @@ async function buildWidget(v, stale) {
     return w;
   }
 
+  const isSmall = config.widgetFamily === "small";
   const estKm = v.range && v.range.estimatedRangeKm !== null ? v.range.estimatedRangeKm : v.range && v.range.epaRangeKm;
   const estVal = estKm !== null && estKm !== undefined
     ? Math.round(CONFIG.unit === "mi" ? estKm * KM_TO_MI : estKm)
     : "--";
   const soc = v.battery && v.battery.chargePercent !== null ? Math.round(v.battery.chargePercent) : "--";
-  const limitPct = (v.charging && v.charging.limitPercent) || 80;
+  const limitPct =
+    v.charging && v.charging.limitPercent !== null && v.charging.limitPercent !== undefined
+      ? v.charging.limitPercent
+      : null;
   const charging = isCharging(v);
   const locked = isLocked(v);
   const climateOn = isClimateActive(v);
   const keylessOn = isKeylessActive(v);
-  const inTemp = formatTemp(v.cabin && v.cabin.interiorTemp);
 
-  const heroImg = await loadHeroImage();
+  const heroImg = isSmall ? null : await loadHeroImage();
 
   // TOP ROW: Telemetry (left) + Gravity photo (right)
   const top = w.addStack();
   top.layoutHorizontally();
-  top.topAlignContent();
+  top.centerAlignContent();
 
   const left = top.addStack();
   left.layoutVertically();
 
-  // Header line: Vehicle Name + Cabin Temp
+  // Header line: Vehicle Name (+ subtle offline icon if cached)
   const headRow = left.addStack();
   headRow.layoutHorizontally();
   headRow.centerAlignContent();
   const titleTxt = headRow.addText(((v.config && v.config.nickname) || "Gravity").toUpperCase());
-  titleTxt.font = Font.boldSystemFont(10.5);
+  titleTxt.font = Font.boldSystemFont(10);
   titleTxt.textColor = new Color("#d9bc8c");
   titleTxt.lineLimit = 1;
-  if (inTemp) {
-    const tSep = headRow.addText("  ·  " + inTemp);
-    tSep.font = Font.mediumSystemFont(10.5);
-    tSep.textColor = new Color("#a2a8b4");
-  }
+  titleTxt.minimumScaleFactor = 0.75;
   if (stale) {
-    const stTxt = headRow.addText("  ·  cached");
-    stTxt.font = Font.systemFont(9.5);
-    stTxt.textColor = new Color("#707785");
+    headRow.addSpacer(5);
+    const stSym = SFSymbol.named("icloud.slash");
+    if (stSym) {
+      const stImg = headRow.addImage(stSym.image);
+      stImg.imageSize = new Size(10, 10);
+      stImg.tintColor = new Color("#707785");
+    }
   }
 
   left.addSpacer(2);
@@ -2135,74 +2152,103 @@ async function buildWidget(v, stale) {
   rangeRow.layoutHorizontally();
   rangeRow.bottomAlignContent();
   const numTxt = rangeRow.addText(String(estVal));
-  numTxt.font = Font.boldRoundedSystemFont(30);
+  numTxt.font = Font.boldRoundedSystemFont(isSmall ? 25 : 26);
   numTxt.textColor = new Color("#f4f2ee");
+  numTxt.lineLimit = 1;
+  numTxt.minimumScaleFactor = 0.75;
   rangeRow.addSpacer(3);
   const unitTxt = rangeRow.addText(CONFIG.unit);
-  unitTxt.font = Font.mediumSystemFont(13);
+  unitTxt.font = Font.mediumSystemFont(12);
   unitTxt.textColor = new Color("#a2a8b4");
-  rangeRow.addSpacer(8);
+  unitTxt.lineLimit = 1;
+  rangeRow.addSpacer(7);
   const socTxt = rangeRow.addText(soc + "%");
-  socTxt.font = Font.semiboldRoundedSystemFont(15);
+  socTxt.font = Font.semiboldRoundedSystemFont(14);
   socTxt.textColor = charging ? new Color("#63c497") : new Color("#ebd3a8");
+  socTxt.lineLimit = 1;
+  socTxt.minimumScaleFactor = 0.8;
 
   left.addSpacer(4);
 
-  // Thin SoC progress bar
-  const barImg = left.addImage(drawSocBar(soc, limitPct, charging));
-  barImg.imageSize = new Size(156, 7);
+  // Thin SoC progress bar (only shows charge-limit tick when real limit < 100%)
+  const barW = isSmall ? 124 : 168;
+  const barImg = left.addImage(drawSocBar(soc, limitPct, charging, barW));
+  barImg.imageSize = new Size(barW, 7);
 
   left.addSpacer(5);
 
-  // Dynamic Status Line: Charging Rate + ETA when charging, else Cabin/Outside Temp or Lock
+  // Dynamic Status Line: Charging Rate + ETA when charging, else Lock + "x in / y out"
+  const statusRow = left.addStack();
+  statusRow.layoutHorizontally();
+  statusRow.centerAlignContent();
+
   if (charging) {
+    const boltSym = SFSymbol.named("bolt.fill");
+    if (boltSym) {
+      boltSym.applyMediumWeight();
+      const boltImg = statusRow.addImage(boltSym.image);
+      boltImg.imageSize = new Size(10, 10);
+      boltImg.tintColor = new Color("#63c497");
+      statusRow.addSpacer(3);
+    }
     const kw = v.charging && v.charging.rateKw ? v.charging.rateKw.toFixed(1) + " kW" : "Charging";
     const mph = v.charging && v.charging.rateMph
-      ? Math.round(CONFIG.unit === "mi" ? v.charging.rateMph : v.charging.rateMph / KM_TO_MI) + " " + CONFIG.unit + "/hr"
+      ? Math.round(CONFIG.unit === "mi" ? v.charging.rateMph : v.charging.rateMph / KM_TO_MI) + " " + CONFIG.unit + "/h"
       : "";
     const mins = v.charging && v.charging.minutesRemaining;
-    const etaStr = mins ? formatDuration(mins) + " (" + formatEta(mins) + ")" : "";
-    const chgLine = left.addText(["\\u26A1 " + kw, mph, etaStr].filter(Boolean).join(" · "));
+    const etaStr = mins ? (mph ? formatEtaShort(mins) : formatDuration(mins) + " (" + formatEtaShort(mins) + ")") : "";
+    const chgLine = statusRow.addText([kw, mph, etaStr].filter(Boolean).join(" · "));
     chgLine.font = Font.semiboldSystemFont(10.5);
     chgLine.textColor = new Color("#63c497");
     chgLine.lineLimit = 1;
+    chgLine.minimumScaleFactor = 0.72;
   } else {
-    const outTemp = v.cabin && !v.cabin.exteriorTempGlitch ? formatTemp(v.cabin.exteriorTemp) : null;
+    const lockSym = SFSymbol.named(locked ? "lock.fill" : "lock.open.fill");
+    if (lockSym) {
+      lockSym.applyMediumWeight();
+      const lockImg = statusRow.addImage(lockSym.image);
+      lockImg.imageSize = new Size(10, 10);
+      lockImg.tintColor = locked ? new Color("#8f96a3") : new Color("#f2b978");
+      statusRow.addSpacer(4);
+    }
+    const inShort = formatTempShort(v.cabin && v.cabin.interiorTemp);
+    const outShort = v.cabin && !v.cabin.exteriorTempGlitch ? formatTempShort(v.cabin.exteriorTemp) : null;
+    const tempParts = [];
+    if (inShort) tempParts.push(inShort + " in");
+    if (outShort) tempParts.push(outShort + " out");
     const statusParts = [locked ? "Locked" : "Unlocked"];
-    if (outTemp) statusParts.push(outTemp + " outside");
-    const subLine = left.addText(statusParts.join(" · "));
+    if (tempParts.length) statusParts.push(tempParts.join(" / "));
+    const subLine = statusRow.addText(statusParts.join(" · "));
     subLine.font = Font.mediumSystemFont(10.5);
-    subLine.textColor = new Color("#8f96a3");
+    subLine.textColor = locked ? new Color("#a2a8b4") : new Color("#f2b978");
     subLine.lineLimit = 1;
+    subLine.minimumScaleFactor = 0.72;
   }
 
-  top.addSpacer();
-
   // Right side: Gravity SUV image (on Medium/Large)
-  if (config.widgetFamily !== "small" && heroImg) {
+  if (!isSmall && heroImg) {
+    top.addSpacer(8);
     const right = top.addStack();
     right.layoutVertically();
     right.centerAlignContent();
     const car = right.addImage(heroImg);
-    car.imageSize = new Size(134, 76);
+    car.imageSize = new Size(112, 64);
     car.cornerRadius = 10;
     car.contentMode = "aspectFill";
   }
 
-  w.addSpacer(10);
-
-  // BOTTOM ROW: 3 Interactive Quick Actions (Unlock, Climate, Keyless Drive)
-  if (config.widgetFamily !== "small") {
+  // BOTTOM ROW: 3 Icon-Only Interactive Quick Actions (Lock/Unlock, Climate, Keyless Drive)
+  if (!isSmall) {
+    w.addSpacer(9);
     const actions = w.addStack();
     actions.layoutHorizontally();
     actions.centerAlignContent();
-    actions.spacing = 8;
+    actions.spacing = 10;
 
     addActionButton(
       actions,
       locked ? "lock.fill" : "lock.open.fill",
       "lock.fill",
-      locked ? "Unlock" : "Lock",
       !locked,
       "toggle_lock"
     );
@@ -2210,15 +2256,13 @@ async function buildWidget(v, stale) {
       actions,
       "fan.fill",
       "snowflake",
-      climateOn ? "Climate On" : "Climate",
       climateOn,
       "toggle_climate"
     );
     addActionButton(
       actions,
       "key.fill",
-      "key",
-      keylessOn ? "Keyless On" : "Keyless",
+      "car.fill",
       keylessOn,
       "toggle_keyless"
     );
