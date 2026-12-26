@@ -9,6 +9,19 @@
   --bg-auth-card: rgba(18, 21, 27, 0.86);
   --bg-auth-fade: linear-gradient(180deg, rgba(11, 13, 16, 0.6) 0%, rgba(11, 13, 16, 0.92) 60%, #0b0d10 100%);
   --bg-hero-stage: linear-gradient(155deg, #141820 0%, #0e1116 100%);
+  --bg-car-frame: #0b0d10;
+  --overlay-chip-bg: rgba(11, 13, 16, 0.78);
+  --overlay-chip-border: rgba(244, 242, 238, 0.2);
+  --overlay-chip-ink: #f4f2ee;
+  --overlay-chip-accent-bg: rgba(24, 21, 16, 0.82);
+  --overlay-chip-accent-border: rgba(217, 188, 140, 0.45);
+  --overlay-chip-accent-ink: #ebd3a8;
+  --overlay-chip-good-bg: rgba(14, 26, 21, 0.82);
+  --overlay-chip-good-border: rgba(99, 196, 151, 0.45);
+  --overlay-chip-good-ink: #63c497;
+  --overlay-chip-warn-bg: rgba(28, 22, 14, 0.82);
+  --overlay-chip-warn-border: rgba(230, 168, 92, 0.45);
+  --overlay-chip-warn-ink: #e6a85c;
   --bg-input-focus: #0e1116;
   --bg-toast: rgba(24, 28, 36, 0.96);
   --bg-body-glow: radial-gradient(ellipse 80% 420px at 50% -40px, rgba(217, 188, 140, 0.08), transparent 70%);
@@ -60,6 +73,19 @@
     --bg-auth-card: rgba(255, 255, 255, 0.9);
     --bg-auth-fade: linear-gradient(180deg, rgba(244, 244, 241, 0.45) 0%, rgba(244, 244, 241, 0.88) 60%, #f4f4f1 100%);
     --bg-hero-stage: linear-gradient(155deg, #ffffff 0%, #f8f7f3 100%);
+    --bg-car-frame: #f4f4f1;
+    --overlay-chip-bg: rgba(255, 255, 255, 0.84);
+    --overlay-chip-border: rgba(15, 23, 42, 0.14);
+    --overlay-chip-ink: #14171f;
+    --overlay-chip-accent-bg: rgba(255, 252, 245, 0.9);
+    --overlay-chip-accent-border: rgba(154, 116, 56, 0.38);
+    --overlay-chip-accent-ink: #7d5b24;
+    --overlay-chip-good-bg: rgba(240, 253, 244, 0.9);
+    --overlay-chip-good-border: rgba(21, 128, 61, 0.35);
+    --overlay-chip-good-ink: #15803d;
+    --overlay-chip-warn-bg: rgba(255, 251, 235, 0.92);
+    --overlay-chip-warn-border: rgba(180, 83, 9, 0.35);
+    --overlay-chip-warn-ink: #b45309;
     --bg-input-focus: #ffffff;
     --bg-toast: rgba(255, 255, 255, 0.96);
     --bg-body-glow: radial-gradient(ellipse 80% 420px at 50% -40px, rgba(154, 116, 56, 0.08), transparent 70%);
@@ -105,6 +131,19 @@
   --bg-auth-card: rgba(255, 255, 255, 0.9);
   --bg-auth-fade: linear-gradient(180deg, rgba(244, 244, 241, 0.45) 0%, rgba(244, 244, 241, 0.88) 60%, #f4f4f1 100%);
   --bg-hero-stage: linear-gradient(155deg, #ffffff 0%, #f8f7f3 100%);
+  --bg-car-frame: #f4f4f1;
+  --overlay-chip-bg: rgba(255, 255, 255, 0.84);
+  --overlay-chip-border: rgba(15, 23, 42, 0.14);
+  --overlay-chip-ink: #14171f;
+  --overlay-chip-accent-bg: rgba(255, 252, 245, 0.9);
+  --overlay-chip-accent-border: rgba(154, 116, 56, 0.38);
+  --overlay-chip-accent-ink: #7d5b24;
+  --overlay-chip-good-bg: rgba(240, 253, 244, 0.9);
+  --overlay-chip-good-border: rgba(21, 128, 61, 0.35);
+  --overlay-chip-good-ink: #15803d;
+  --overlay-chip-warn-bg: rgba(255, 251, 235, 0.92);
+  --overlay-chip-warn-border: rgba(180, 83, 9, 0.35);
+  --overlay-chip-warn-ink: #b45309;
   --bg-input-focus: #ffffff;
   --bg-toast: rgba(255, 255, 255, 0.96);
   --bg-body-glow: radial-gradient(ellipse 80% 420px at 50% -40px, rgba(154, 116, 56, 0.08), transparent 70%);
@@ -746,7 +785,7 @@ select:focus {
   display: block;
   border-radius: var(--radius-md);
   overflow: hidden;
-  background: #0b0d10;
+  background: var(--bg-car-frame);
   width: 100%;
   max-width: 100%;
   aspect-ratio: 16 / 9;
@@ -809,27 +848,27 @@ select:focus {
 }
 
 .hero-car-overlay .status-chip {
-  background: rgba(11, 13, 16, 0.78);
-  border-color: rgba(244, 242, 238, 0.2);
-  color: #f4f2ee;
+  background: var(--overlay-chip-bg);
+  border-color: var(--overlay-chip-border);
+  color: var(--overlay-chip-ink);
 }
 
 .hero-car-overlay .status-chip.chip-accent {
-  background: rgba(24, 21, 16, 0.82);
-  border-color: rgba(217, 188, 140, 0.45);
-  color: #ebd3a8;
+  background: var(--overlay-chip-accent-bg);
+  border-color: var(--overlay-chip-accent-border);
+  color: var(--overlay-chip-accent-ink);
 }
 
 .hero-car-overlay .status-chip.chip-good {
-  background: rgba(14, 26, 21, 0.82);
-  border-color: rgba(99, 196, 151, 0.45);
-  color: #63c497;
+  background: var(--overlay-chip-good-bg);
+  border-color: var(--overlay-chip-good-border);
+  color: var(--overlay-chip-good-ink);
 }
 
 .hero-car-overlay .status-chip.chip-warn {
-  background: rgba(28, 22, 14, 0.82);
-  border-color: rgba(230, 168, 92, 0.45);
-  color: #e6a85c;
+  background: var(--overlay-chip-warn-bg);
+  border-color: var(--overlay-chip-warn-border);
+  color: var(--overlay-chip-warn-ink);
 }
 
 .hero-range-col {
@@ -1080,7 +1119,7 @@ select:focus {
 
 .quick-actions-grid {
   display: grid;
-  grid-template-columns: repeat(9, minmax(0, 1fr));
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 10px;
   width: 100%;
 }
@@ -1874,7 +1913,7 @@ input[type='range'] {
     aspect-ratio: 16 / 9;
   }
   .quick-actions-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
   .two-col-grid {
     grid-template-columns: minmax(0, 1fr);

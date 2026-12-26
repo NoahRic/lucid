@@ -23,7 +23,7 @@
       href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./styles.css?v=20261226q" />
+    <link rel="stylesheet" href="./styles.css?v=20261226r" />
     <script>
       try {
         if (localStorage.getItem('lucid_gravity_session_v1')) {
@@ -42,6 +42,7 @@
       <section id="auth-view" class="auth-screen" aria-label="Sign in to Lucid Motors">
         <div class="auth-backdrop">
           <img
+            id="auth-hero-img"
             src="./assets/gravity-hero.jpg"
             alt="Lucid Gravity electric SUV"
             class="auth-hero-img"
@@ -345,16 +346,6 @@
                   <span class="action-sub" id="sub-toggle-trunk">Closed</span>
                 </button>
 
-                <button type="button" class="action-tile" data-cmd="toggle_charge_port" id="btn-toggle-port">
-                  <span class="action-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M13 2L4.5 13.5H12L11 22l8.5-11.5H12L13 2z" />
-                    </svg>
-                  </span>
-                  <span class="action-title" id="lbl-toggle-port">Port</span>
-                  <span class="action-sub" id="sub-toggle-port">Closed</span>
-                </button>
-
                 <button type="button" class="action-tile" data-cmd="lights_flash">
                   <span class="action-icon" aria-hidden="true">
                     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
@@ -411,6 +402,10 @@
                   <div class="kv-row">
                     <span>Windows</span>
                     <strong id="ov-windows">Closed</strong>
+                  </div>
+                  <div class="kv-row">
+                    <span>Charge Port</span>
+                    <strong id="ov-charge-port">Closed</strong>
                   </div>
                   <div class="kv-row">
                     <span>Ride Height</span>
@@ -1113,7 +1108,7 @@
 
     <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-    <script src="./config.js?v=20261226q"></script>
-    <script src="./app.js?v=20261226q"></script>
+    <script src="./config.js?v=20261226r"></script>
+    <script src="./app.js?v=20261226r"></script>
   </body>
 </html>

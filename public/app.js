@@ -7,6 +7,7 @@
     prefs: 'lucid_gravity_prefs_v1',
     snapshots: 'lucid_gravity_snapshots_v1',
     favTrips: 'lucid_gravity_fav_trips_v1',
+    trustedClosures: 'lucid_gravity_trusted_closures_v1',
   };
 
   const state = {
@@ -217,6 +218,36 @@
   // DOM helpers
   const $ = (id) => document.getElementById(id);
 
+  const lightSchemeMq =
+    typeof window !== 'undefined' && window.matchMedia
+      ? window.matchMedia('(prefers-color-scheme: light)')
+      : null;
+
+  function isLightThemeActive() {
+    const mode = state.prefs.theme || 'system';
+    if (mode === 'light') return true;
+    if (mode === 'dark') return false;
+    return Boolean(lightSchemeMq && lightSchemeMq.matches);
+  }
+
+  function syncThemeCarAssets() {
+    const authHero = $('auth-hero-img');
+    if (authHero) {
+      const target = isLightThemeActive() ? './assets/gravity-hero-light.jpg' : './assets/gravity-hero.jpg';
+      if (authHero.getAttribute('src') !== target) {
+        authHero.setAttribute('src', target);
+      }
+    }
+    const v = currentVehicle();
+    const heroImg = $('hero-car-img');
+    if (v && heroImg) {
+      const targetSrc = `./assets/${resolvePaintAsset(v)}`;
+      if (heroImg.getAttribute('src') !== targetSrc) {
+        heroImg.setAttribute('src', targetSrc);
+      }
+    }
+  }
+
   function applyTheme() {
     const mode = state.prefs.theme || 'system';
     if (mode === 'light' || mode === 'dark') {
@@ -224,6 +255,15 @@
     } else {
       document.documentElement.removeAttribute('data-theme');
     }
+    syncThemeCarAssets();
+  }
+
+  if (lightSchemeMq && typeof lightSchemeMq.addEventListener === 'function') {
+    lightSchemeMq.addEventListener('change', () => {
+      if ((state.prefs.theme || 'system') === 'system') {
+        syncThemeCarAssets();
+      }
+    });
   }
 
   function loadPrefs() {
@@ -408,26 +448,129 @@
     return 'stealth';
   }
 
-  function resolvePaintAsset(v) {
+  function resolvePaintAsset(v, variant = 'auto') {
     const appearance = resolveAppearance(v);
-    const map = {
-      green: appearance === 'platinum' ? 'gravity-green-platinum.jpg' : 'gravity-green-stealth.jpg',
-      white: 'gravity-white.jpg',
-      grey: 'gravity-grey.jpg',
-      silver: 'gravity-silver.jpg',
-      bronze: 'gravity-bronze.jpg',
-      black: 'gravity-hero.jpg',
+    const baseMap = {
+      green: appearance === 'platinum' ? 'gravity-green-platinum' : 'gravity-green-stealth',
+      white: 'gravity-white',
+      grey: 'gravity-grey',
+      silver: 'gravity-silver',
+      bronze: 'gravity-bronze',
+      black: 'gravity-hero',
     };
-    if (state.prefs.paintColor && state.prefs.paintColor !== 'auto' && map[state.prefs.paintColor]) {
-      return map[state.prefs.paintColor];
+    let key = 'black';
+    if (state.prefs.paintColor && state.prefs.paintColor !== 'auto' && baseMap[state.prefs.paintColor]) {
+      key = state.prefs.paintColor;
+    } else {
+      const raw = String((v && v.config && v.config.paintColor) || '').toUpperCase();
+      if (raw.includes('GREEN') || raw.includes('AURORA') || raw === '11') key = 'green';
+      else if (raw.includes('WHITE') || raw.includes('STELLAR') || raw === '2') key = 'white';
+      else if (raw.includes('GREY') || raw.includes('GRAY') || raw.includes('QUANTUM') || raw === '5') key = 'grey';
+      else if (raw.includes('TITANIUM') || raw.includes('SILVER') || raw.includes('LUNAR') || raw === '10' || raw === '4') key = 'silver';
+      else if (raw.includes('BRONZE') || raw.includes('GOLD') || raw.includes('SUPERNOVA') || raw === '12' || raw === '1') key = 'bronze';
     }
-    const raw = String((v && v.config && v.config.paintColor) || '').toUpperCase();
-    if (raw.includes('GREEN') || raw.includes('AURORA') || raw === '11') return map.green;
-    if (raw.includes('WHITE') || raw.includes('STELLAR') || raw === '2') return map.white;
-    if (raw.includes('GREY') || raw.includes('GRAY') || raw.includes('QUANTUM') || raw === '5') return map.grey;
-    if (raw.includes('TITANIUM') || raw.includes('SILVER') || raw.includes('LUNAR') || raw === '10' || raw === '4') return map.silver;
-    if (raw.includes('BRONZE') || raw.includes('GOLD') || raw.includes('SUPERNOVA') || raw === '12' || raw === '1') return map.bronze;
-    return map.black;
+    const base = baseMap[key];
+    if (variant === 'cutout') return `${base}-cutout.png`;
+    const useLight = variant === 'light' || (variant === 'auto' && isLightThemeActive());
+    return useLight ? `${base}-light.jpg` : `${base}.jpg`;
+  }
+
+  function isIdleSleepState(powerState) {
+    const s = String(powerState || '').toUpperCase().trim();
+    if (!s || s.includes('SLEEP_CHARGE') || s.includes('LIVE_CHARGE')) return false;
+    return (
+      s === 'SLEEP' ||
+      s === 'POWER_STATE_SLEEP' ||
+      s === '1' ||
+      s === '12' ||
+      s === 'POWER_STATE_12' ||
+      s === '13' ||
+      s === 'POWER_STATE_13'
+    );
+  }
+
+  function isCablePluggedIn(v) {
+    if (!v || !v.charging) return false;
+    if (isChargingState(v.charging.chargeState)) return true;
+    const cs = String(v.charging.chargeState || '').toUpperCase().trim();
+    const disconnected =
+      !cs ||
+      cs === '0' ||
+      cs === '1' ||
+      /(^|_)(UNKNOWN|NOT_CONNECTED|DISCONNECTED)$/.test(cs);
+    if (!disconnected) return true;
+    const lock = String(v.charging.cableLock || '').toUpperCase().trim();
+    return lock === '2' || /(^|_)LOCKED$/.test(lock);
+  }
+
+  function resolveTrustedClosures(v) {
+    const body = (v && v.body) || {};
+    if (state.demo) {
+      return {
+        chargePort: body.chargePort || 'CLOSED',
+        frontCargo: body.frontCargo || 'CLOSED',
+        rearCargo: body.rearCargo || 'CLOSED',
+        chargePortReliable: true,
+        cargoReliable: true,
+      };
+    }
+    const vid = (v && v.vehicleId) || 'default';
+    let store = {};
+    try {
+      store = JSON.parse(localStorage.getItem(STORAGE_KEYS.trustedClosures) || '{}') || {};
+    } catch {
+      store = {};
+    }
+    const prev = store[vid] || {};
+    const asleep = isIdleSleepState(v && v.system && v.system.powerState);
+    const pluggedIn = isCablePluggedIn(v);
+
+    // On Lucid Gravity, firmware falsely reports charge_port = OPEN while asleep & unplugged,
+    // and front_cargo / rear_cargo can report OPEN while asleep. Keep the last trusted awake
+    // reading (defaulting to CLOSED if never seen awake, since closures cannot move without waking).
+    const chargePortReliable = !asleep || pluggedIn;
+    const cargoReliable = !asleep;
+
+    const next = { ...prev };
+    const chargePort = chargePortReliable
+      ? (body.chargePort || 'CLOSED')
+      : (prev.chargePort || 'CLOSED');
+    const frontCargo = cargoReliable
+      ? (body.frontCargo || 'CLOSED')
+      : (prev.frontCargo || 'CLOSED');
+    const rearCargo = cargoReliable
+      ? (body.rearCargo || 'CLOSED')
+      : (prev.rearCargo || 'CLOSED');
+
+    let changed = false;
+    if (chargePortReliable && body.chargePort && next.chargePort !== body.chargePort) {
+      next.chargePort = body.chargePort;
+      changed = true;
+    }
+    if (cargoReliable && body.frontCargo && next.frontCargo !== body.frontCargo) {
+      next.frontCargo = body.frontCargo;
+      changed = true;
+    }
+    if (cargoReliable && body.rearCargo && next.rearCargo !== body.rearCargo) {
+      next.rearCargo = body.rearCargo;
+      changed = true;
+    }
+    if (changed && !state.demo) {
+      try {
+        store[vid] = next;
+        localStorage.setItem(STORAGE_KEYS.trustedClosures, JSON.stringify(store));
+      } catch {
+        // ignore
+      }
+    }
+
+    return {
+      chargePort,
+      frontCargo,
+      rearCargo,
+      chargePortReliable,
+      cargoReliable,
+    };
   }
 
   function isColdBattery(v) {
@@ -597,17 +740,22 @@
       $('sub-toggle-keyless').textContent = keylessActive ? 'Active' : 'Off';
     }
 
-    const frunkOpen = isOpenClosure(v.body.frontCargo);
+    const trustedClosures = resolveTrustedClosures(v);
+    const frunkOpen = isOpenClosure(trustedClosures.frontCargo);
     $('btn-toggle-frunk').classList.toggle('is-active', frunkOpen);
     $('sub-toggle-frunk').textContent = frunkOpen ? 'Open' : 'Closed';
 
-    const trunkOpen = isOpenClosure(v.body.rearCargo);
+    const trunkOpen = isOpenClosure(trustedClosures.rearCargo);
     $('btn-toggle-trunk').classList.toggle('is-active', trunkOpen);
     $('sub-toggle-trunk').textContent = trunkOpen ? 'Open' : 'Closed';
 
-    const portOpen = isOpenClosure(v.body.chargePort);
-    $('btn-toggle-port').classList.toggle('is-active', portOpen);
-    $('sub-toggle-port').textContent = portOpen ? 'Open' : 'Closed';
+    const portOpen = isOpenClosure(trustedClosures.chargePort);
+    if ($('btn-toggle-port')) {
+      $('btn-toggle-port').classList.toggle('is-active', portOpen);
+    }
+    if ($('sub-toggle-port')) {
+      $('sub-toggle-port').textContent = portOpen ? 'Open' : 'Closed';
+    }
 
     $('sub-wake').textContent = formatPowerState(v.system.powerState);
 
@@ -624,6 +772,9 @@
       .map(([lbl]) => lbl);
     $('ov-doors').textContent = openDoors.length ? `Open: ${openDoors.join(', ')}` : 'All Closed';
     $('ov-windows').textContent = formatLabel(v.body.allWindows);
+    if ($('ov-charge-port')) {
+      $('ov-charge-port').textContent = portOpen ? 'Open' : 'Closed';
+    }
     $('ov-ride-height').textContent = formatLabel(v.body.rideHeight);
     $('ov-sentry').textContent = v.sentry.isActive
       ? 'Active'
@@ -1635,13 +1786,13 @@
             btn
           );
         } else if (cmd === 'toggle_frunk') {
-          const open = isOpenClosure(v.body.frontCargo);
+          const open = isOpenClosure(resolveTrustedClosures(v).frontCargo);
           sendCommand(open ? 'frunk_close' : 'frunk_open', {}, open ? 'Closing frunk' : 'Opening frunk', btn);
         } else if (cmd === 'toggle_trunk') {
-          const open = isOpenClosure(v.body.rearCargo);
+          const open = isOpenClosure(resolveTrustedClosures(v).rearCargo);
           sendCommand(open ? 'trunk_close' : 'trunk_open', {}, open ? 'Closing trunk' : 'Opening trunk', btn);
         } else if (cmd === 'toggle_charge_port') {
-          const open = isOpenClosure(v.body.chargePort);
+          const open = isOpenClosure(resolveTrustedClosures(v).chargePort);
           sendCommand(open ? 'charge_port_close' : 'charge_port_open', {}, open ? 'Closing charge port' : 'Opening charge port', btn);
         } else if (cmd === 'toggle_defrost') {
           const on = String(v.hvac.defrost || '').includes('ON');
@@ -1828,7 +1979,7 @@
       const region = state.region || 'us';
       const unit = state.prefs.unit || 'mi';
       const defaultTempC = state.targetTempC || 21;
-      const paintFile = resolvePaintAsset(v);
+      const paintFile = resolvePaintAsset(v, 'cutout');
       const heroImageUrl = `https://noahric.dev/lucid/assets/${paintFile}`;
 
       return `// Variables used by Scriptable.
@@ -2378,15 +2529,14 @@ async function buildWidget(v, stale) {
 
   top.addSpacer();
 
-  // Right side: Gravity SUV image (on Medium/Large)
+  // Right side: Gravity SUV transparent cutout (on Medium/Large)
   if (!isSmall && heroImg) {
     const right = top.addStack();
     right.layoutVertically();
     right.centerAlignContent();
     const car = right.addImage(heroImg);
     car.imageSize = new Size(134, 76);
-    car.cornerRadius = 10;
-    car.contentMode = "aspectFill";
+    car.contentMode = "aspectFit";
   }
 
   // BOTTOM ROW: 3 Interactive Quick Actions (Unlock, Climate, Keyless)
