@@ -2090,14 +2090,14 @@ function drawSocBar(pct, limitPct, charging, width, coldBattery, unavailPct) {
   const track = new Path();
   track.addRoundedRect(new Rect(0, 1, w, h - 2), 3, 3);
   ctx.addPath(track);
-  ctx.setFillColor(new Color("#ffffff", 0.14));
+  ctx.setFillColor(new Color("#ffffff", 0.22));
   ctx.fillPath();
 
   const fillW = Math.max(4, Math.min(w, (Math.max(0, Math.min(100, Number(pct) || 0)) / 100) * w));
   const fill = new Path();
   fill.addRoundedRect(new Rect(0, 1, fillW, h - 2), 3, 3);
   ctx.addPath(fill);
-  ctx.setFillColor(new Color(charging ? "#63c497" : "#d9bc8c"));
+  ctx.setFillColor(new Color(charging ? "#6bd1a1" : "#e6c896"));
   ctx.fillPath();
 
   // When cold-soaked with unavailable range, tint the locked-away portion icy blue like the Lucid app
@@ -2113,7 +2113,7 @@ function drawSocBar(pct, limitPct, charging, width, coldBattery, unavailPct) {
   // Only draw the charge-limit tick when the API reports a real cap below 100%
   if (limitPct !== null && limitPct !== undefined && limitPct >= 50 && limitPct < 100) {
     const limX = Math.max(2, Math.min(w - 3, (limitPct / 100) * w));
-    ctx.setFillColor(new Color("#f4f2ee", 0.85));
+    ctx.setFillColor(new Color("#ffffff", 0.9));
     ctx.fillRect(new Rect(limX, 0, 1.5, h));
   }
 
@@ -2146,9 +2146,9 @@ function addActionButton(parentStack, symbolName, fallbackSymbol, label, active,
   btn.layoutHorizontally();
   btn.centerAlignContent();
   btn.cornerRadius = 11;
-  btn.backgroundColor = active ? new Color("#d9bc8c", 0.22) : new Color("#1a1f29", 0.95);
+  btn.backgroundColor = active ? new Color("#e6c896", 0.28) : new Color("#ffffff", 0.14);
   btn.borderWidth = 1;
-  btn.borderColor = active ? new Color("#d9bc8c", 0.55) : new Color("#f4f2ee", 0.10);
+  btn.borderColor = active ? new Color("#f0d7a8", 0.65) : new Color("#ffffff", 0.20);
   btn.setPadding(7, 6, 7, 6);
   btn.size = new Size(0, 34);
   if (typeof btn.setAction === "function") {
@@ -2163,12 +2163,12 @@ function addActionButton(parentStack, symbolName, fallbackSymbol, label, active,
     sym.applyMediumWeight();
     const img = btn.addImage(sym.image);
     img.imageSize = new Size(14, 14);
-    img.tintColor = active ? new Color("#ebd3a8") : new Color("#f4f2ee");
+    img.tintColor = active ? new Color("#f5dfb8") : new Color("#ffffff");
     btn.addSpacer(4);
   }
   const txt = btn.addText(label);
   txt.font = Font.semiboldSystemFont(11.5);
-  txt.textColor = active ? new Color("#ebd3a8") : new Color("#f4f2ee");
+  txt.textColor = active ? new Color("#f5dfb8") : new Color("#ffffff");
   txt.lineLimit = 1;
   txt.minimumScaleFactor = 0.75;
   btn.addSpacer();
@@ -2182,16 +2182,16 @@ async function buildWidget(v, stale) {
 
   const grad = new LinearGradient();
   grad.locations = [0, 1];
-  grad.colors = [new Color("#151922"), new Color("#0b0d10")];
+  grad.colors = [new Color("#3a414f"), new Color("#2a303b")];
   w.backgroundGradient = grad;
 
   if (!v) {
     const t = w.addText("Gravity");
     t.font = Font.boldSystemFont(16);
-    t.textColor = new Color("#f4f2ee");
+    t.textColor = new Color("#ffffff");
     const sub = w.addText("Tap to sign in at noahric.dev/lucid");
     sub.font = Font.systemFont(12);
-    sub.textColor = new Color("#a2a8b4");
+    sub.textColor = new Color("#cfd5df");
     return w;
   }
 
@@ -2235,7 +2235,7 @@ async function buildWidget(v, stale) {
   headRow.centerAlignContent();
   const titleTxt = headRow.addText(((v.config && v.config.nickname) || "Gravity").toUpperCase());
   titleTxt.font = Font.boldSystemFont(10.5);
-  titleTxt.textColor = new Color("#d9bc8c");
+  titleTxt.textColor = new Color("#ebd3a8");
   titleTxt.lineLimit = 1;
   titleTxt.minimumScaleFactor = 0.75;
   if (stale) {
@@ -2244,7 +2244,7 @@ async function buildWidget(v, stale) {
     if (stSym) {
       const stImg = headRow.addImage(stSym.image);
       stImg.imageSize = new Size(10, 10);
-      stImg.tintColor = new Color("#707785");
+      stImg.tintColor = new Color("#9ca4b2");
     }
   }
 
@@ -2256,18 +2256,18 @@ async function buildWidget(v, stale) {
   rangeRow.bottomAlignContent();
   const numTxt = rangeRow.addText(String(estVal));
   numTxt.font = Font.boldRoundedSystemFont(isSmall ? 26 : 30);
-  numTxt.textColor = new Color("#f4f2ee");
+  numTxt.textColor = new Color("#ffffff");
   numTxt.lineLimit = 1;
   numTxt.minimumScaleFactor = 0.8;
   rangeRow.addSpacer(3);
   const unitTxt = rangeRow.addText(CONFIG.unit);
   unitTxt.font = Font.mediumSystemFont(13);
-  unitTxt.textColor = new Color("#a2a8b4");
+  unitTxt.textColor = new Color("#cfd5df");
   unitTxt.lineLimit = 1;
   rangeRow.addSpacer(8);
   const socTxt = rangeRow.addText(soc + "%");
   socTxt.font = Font.semiboldRoundedSystemFont(15);
-  socTxt.textColor = charging ? new Color("#63c497") : new Color("#ebd3a8");
+  socTxt.textColor = charging ? new Color("#6bd1a1") : new Color("#f2dcb2");
   socTxt.lineLimit = 1;
   socTxt.minimumScaleFactor = 0.8;
   if (cold) {
@@ -2303,7 +2303,7 @@ async function buildWidget(v, stale) {
       boltSym.applyMediumWeight();
       const boltImg = statusRow.addImage(boltSym.image);
       boltImg.imageSize = new Size(10, 10);
-      boltImg.tintColor = new Color("#63c497");
+      boltImg.tintColor = new Color("#6bd1a1");
       statusRow.addSpacer(3);
     }
     const kw = v.charging && v.charging.rateKw ? v.charging.rateKw.toFixed(1) + " kW" : "Charging";
@@ -2314,7 +2314,7 @@ async function buildWidget(v, stale) {
     const prefix = [kw, mph].filter(Boolean).join(" · ");
     const chgLine = statusRow.addText(mins ? prefix + " · " : prefix);
     chgLine.font = Font.semiboldSystemFont(10.5);
-    chgLine.textColor = new Color("#63c497");
+    chgLine.textColor = new Color("#6bd1a1");
     chgLine.lineLimit = 1;
     chgLine.minimumScaleFactor = 0.72;
     if (mins && mins > 0) {
@@ -2322,7 +2322,7 @@ async function buildWidget(v, stale) {
       const etaDate = statusRow.addDate(new Date(Date.now() + mins * 60000));
       etaDate.applyTimerStyle();
       etaDate.font = Font.semiboldSystemFont(10.5);
-      etaDate.textColor = new Color("#63c497");
+      etaDate.textColor = new Color("#6bd1a1");
       etaDate.lineLimit = 1;
       etaDate.minimumScaleFactor = 0.72;
     }
@@ -2332,7 +2332,7 @@ async function buildWidget(v, stale) {
       lockSym.applyMediumWeight();
       const lockImg = statusRow.addImage(lockSym.image);
       lockImg.imageSize = new Size(10, 10);
-      lockImg.tintColor = locked ? new Color("#8f96a3") : new Color("#f2b978");
+      lockImg.tintColor = locked ? new Color("#c2c9d4") : new Color("#f6c58a");
       statusRow.addSpacer(4);
     }
     const inShort = formatTempShort(v.cabin && v.cabin.interiorTemp);
@@ -2344,7 +2344,7 @@ async function buildWidget(v, stale) {
     if (tempParts.length) statusParts.push(tempParts.join(" / "));
     const subLine = statusRow.addText(statusParts.join(" · "));
     subLine.font = Font.mediumSystemFont(10.5);
-    subLine.textColor = locked ? new Color("#a2a8b4") : new Color("#f2b978");
+    subLine.textColor = locked ? new Color("#cfd5df") : new Color("#f6c58a");
     subLine.lineLimit = 1;
     subLine.minimumScaleFactor = 0.72;
   }
