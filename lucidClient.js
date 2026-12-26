@@ -284,13 +284,52 @@ function normalizeVehicle(raw) {
   const mobileReq = pick(st, 'mobileAppReqState', 'mobile_app_request') || {};
   const windows = pick(body, 'windowPosition', 'window_position') || {};
 
+  function validRange(n, min, max) {
+    return n !== null && n >= min && n <= max ? n : null;
+  }
+
+  // Filter CAN-bus BMS sleep/wake sentinel values (0xFF = 255%, 0xFFFF = 655.35 / 65.535 kWh, etc.)
+  const rawChargePercent = toNum(pick(bat, 'chargePercent', 'charge_percent'));
+  const rawCapacityKwhr = toNum(pick(bat, 'capacityKwHr', 'capacity_kwhr', 'capacity_kw_hr'));
+  const rawKwhr = toNum(pick(bat, 'kwHr', 'kwhr', 'kw_hr'));
+
+  const bmsSentinel =
+    (rawChargePercent !== null && (rawChargePercent < 0 || rawChargePercent > 100)) ||
+    (rawKwhr !== null && (rawKwhr < 0 || rawKwhr > 220)) ||
+    (rawCapacityKwhr !== null && (Math.abs(rawCapacityKwhr - 65.535) <= 0.05 || rawCapacityKwhr > 220));
+
+  const chargePercent = bmsSentinel ? null : validRange(rawChargePercent, 0, 100);
+
+  const capacityKwhr =
+    !bmsSentinel &&
+    rawCapacityKwhr !== null &&
+    rawCapacityKwhr >= 70 &&
+    rawCapacityKwhr <= 220 &&
+    Math.abs(rawCapacityKwhr - 65.535) > 0.05
+      ? rawCapacityKwhr
+      : null;
+
+  const kwhr =
+    !bmsSentinel &&
+    rawKwhr !== null &&
+    rawKwhr >= 0 &&
+    rawKwhr <= 220 &&
+    (capacityKwhr === null || rawKwhr <= capacityKwhr * 1.1)
+      ? rawKwhr
+      : null;
+
   // Range Projection (Gravity estimated range in km -> miles!)
   const rangeProjRaw = findRangeProjection(raw);
-  const estimatedRangeKm =
+  const rawEstKm =
     toNum(pick(rangeProjRaw, 'estimatedRange', 'estimated_range')) ??
     findEstimatedRangeKm(raw);
-  const epaRangeKm = toNum(pick(bat, 'remainingRange', 'remaining_range', 'range'));
-  const unavailableRangeKm = toNum(pick(bat, 'unavailableRange', 'unavailable_range'));
+  const estimatedRangeKm = bmsSentinel ? null : validRange(rawEstKm, 0, 1200);
+
+  const rawEpaKm = toNum(pick(bat, 'remainingRange', 'remaining_range', 'range'));
+  const epaRangeKm = bmsSentinel ? null : validRange(rawEpaKm, 0, 1200);
+
+  const rawUnavailKm = toNum(pick(bat, 'unavailableRange', 'unavailable_range'));
+  const unavailableRangeKm = bmsSentinel ? null : validRange(rawUnavailKm, 0, 500);
 
   // Extract any extra numeric/string subfields inside rangeProjection so nothing is hidden
   const rangeProjectionExtras = {};
@@ -299,10 +338,6 @@ function normalizeVehicle(raw) {
       rangeProjectionExtras[k] = v;
     }
   }
-
-  const chargePercent = toNum(pick(bat, 'chargePercent', 'charge_percent'));
-  const kwhr = toNum(pick(bat, 'kwHr', 'kwhr', 'kw_hr'));
-  const capacityKwhr = toNum(pick(bat, 'capacityKwHr', 'capacity_kwhr', 'capacity_kw_hr'));
 
   const estimatedRangeMi = estimatedRangeKm !== null ? Number((estimatedRangeKm * KM_TO_MI).toFixed(1)) : null;
   const epaRangeMi = epaRangeKm !== null ? Number((epaRangeKm * KM_TO_MI).toFixed(1)) : null;
@@ -324,7 +359,8 @@ function normalizeVehicle(raw) {
         ? Number((epaRangeMi / kwhr).toFixed(2))
         : null;
 
-  const odometerKm = toNum(pick(chassis, 'odometer', 'odometerKm', 'odometer_km'));
+  const rawOdometerKm = toNum(pick(chassis, 'odometer', 'odometerKm', 'odometer_km'));
+  const odometerKm = validRange(rawOdometerKm, 0, 2000000);
   const odometerMi = odometerKm !== null ? Number((odometerKm * KM_TO_MI).toFixed(1)) : null;
 
   const sessionMinsRaw = toNum(pick(chg, 'sessionMinutesRemaining', 'session_minutes_remaining'));
@@ -350,6 +386,7 @@ function normalizeVehicle(raw) {
   return {
     vehicleId,
     accessLevel,
+    bmsSentinel,
     config: {
       vin: pick(cfg, 'vin') || '',
       model: cleanEnum(pick(cfg, 'model')) || 'GRAVITY',
@@ -388,11 +425,11 @@ function normalizeVehicle(raw) {
       chargePercent: chargePercent !== null ? Number(chargePercent.toFixed(1)) : null,
       kwhr: kwhr !== null ? Number(kwhr.toFixed(2)) : null,
       capacityKwhr: capacityKwhr !== null ? Number(capacityKwhr.toFixed(2)) : null,
-      healthLevel: toNum(pick(bat, 'batteryHealthLevel', 'battery_health_level')),
+      healthLevel: bmsSentinel ? null : validRange(toNum(pick(bat, 'batteryHealthLevel', 'battery_health_level')), 0, 100),
       healthWarning: cleanEnum(pick(bat, 'batteryHealth', 'battery_health')),
       lowChargeWarning: cleanEnum(pick(bat, 'lowChargeLevel', 'low_charge_level')),
       criticalChargeWarning: cleanEnum(pick(bat, 'criticalChargeLevel', 'critical_charge_level')),
-      unavailableChargePercent: toNum(pick(bat, 'unavailableChargePercent', 'unavailable_charge_percent')),
+      unavailableChargePercent: bmsSentinel ? null : validRange(toNum(pick(bat, 'unavailableChargePercent', 'unavailable_charge_percent')), 0, 100),
       preconditioningStatus: cleanEnum(pick(bat, 'batteryPreconStatus', 'preconditioning_status', 'preconditioningStatus')),
       preconditioningTimeRemaining: preconTimeRemaining,
       cellType: cleanEnum(pick(bat, 'batteryCellType', 'battery_cell_type')),
@@ -410,20 +447,20 @@ function normalizeVehicle(raw) {
     charging: {
       state: cleanEnum(pick(chg, 'chargeState', 'charge_state')),
       energyType: cleanEnum(pick(chg, 'energyType', 'energy_type')),
-      sessionMi: toNum(pick(chg, 'chargeSessionMi', 'charge_session_mi')),
-      sessionKwh: toNum(pick(chg, 'chargeSessionKwh', 'charge_session_kwh')),
+      sessionMi: validRange(toNum(pick(chg, 'chargeSessionMi', 'charge_session_mi')), 0, 1000),
+      sessionKwh: validRange(toNum(pick(chg, 'chargeSessionKwh', 'charge_session_kwh')), 0, 250),
       minutesRemaining: sessionMinutesRemaining,
-      limitPercent: toNum(pick(chg, 'chargeLimitPercent', 'charge_limit_percent')),
+      limitPercent: validRange(toNum(pick(chg, 'chargeLimitPercent', 'charge_limit_percent')), 50, 100),
       cableLock: cleanEnum(pick(chg, 'cableLock', 'cable_lock')),
-      rateKw: toNum(pick(chg, 'chargeRateKwhPrecise', 'charge_rate_kwh_precise')),
-      rateMph: toNum(pick(chg, 'chargeRateMphPrecise', 'charge_rate_mph_precise')),
-      portPowerKw: toNum(pick(chg, 'portPower', 'port_power')),
+      rateKw: validRange(toNum(pick(chg, 'chargeRateKwhPrecise', 'charge_rate_kwh_precise')), 0, 500),
+      rateMph: validRange(toNum(pick(chg, 'chargeRateMphPrecise', 'charge_rate_mph_precise')), 0, 2500),
+      portPowerKw: validRange(toNum(pick(chg, 'portPower', 'port_power')), 0, 500),
       scheduledState: cleanEnum(pick(chg, 'scheduledCharge', 'scheduled_charge', 'chargeScheduledStatus')),
-      activeAcCurrentLimit: toNum(pick(chg, 'activeSessionAcCurrentLimit', 'active_session_ac_current_limit')),
-      energyAcCurrentLimit: toNum(pick(chg, 'energyAcCurrentLimit', 'energy_ac_current_limit')),
-      requestedAcCurrentLimit: toNum(pick(mobileReq, 'acCurrentLimitReq', 'ac_current_limit_req')),
+      activeAcCurrentLimit: validRange(toNum(pick(chg, 'activeSessionAcCurrentLimit', 'active_session_ac_current_limit')), 1, 100),
+      energyAcCurrentLimit: validRange(toNum(pick(chg, 'energyAcCurrentLimit', 'energy_ac_current_limit')), 1, 100),
+      requestedAcCurrentLimit: validRange(toNum(pick(mobileReq, 'acCurrentLimitReq', 'ac_current_limit_req')), 1, 100),
       eaPncStatus: cleanEnum(pick(chg, 'eaPncStatus', 'ea_pnc_status')),
-      dischargeSoeLimit: toNum(pick(chg, 'dischargeSoeLimit', 'discharge_soe_limit')),
+      dischargeSoeLimit: validRange(toNum(pick(chg, 'dischargeSoeLimit', 'discharge_soe_limit')), 0, 100),
     },
     cabin: {
       interiorTemp: normalizeTempC(pick(cabin, 'interiorTemp', 'interior_temp')),
@@ -1111,4 +1148,5 @@ module.exports = {
   fetchVehicles,
   executeCommand,
   fetchExtras,
+  normalizeVehicle,
 };

@@ -482,7 +482,9 @@
     $('hero-kwh-ratio').textContent =
       v.battery.kwhr !== null && v.battery.capacityKwhr !== null
         ? `${v.battery.kwhr.toFixed(1)} / ${v.battery.capacityKwhr.toFixed(1)} kWh`
-        : '-- kWh';
+        : v.battery.kwhr !== null
+          ? `${v.battery.kwhr.toFixed(1)} kWh`
+          : '-- kWh';
 
     const socFill = $('soc-fill');
     socFill.style.width = `${Math.max(0, Math.min(100, soc ?? 0))}%`;
@@ -913,6 +915,10 @@
   function saveCurrentSnapshot() {
     const v = currentVehicle();
     if (!v) return;
+    if (v.bmsSentinel || v.battery.chargePercent === null) {
+      showToast('Wait for battery telemetry to finish waking up before saving a snapshot', 'info');
+      return;
+    }
     const list = getSnapshots();
     list.unshift({
       ts: Date.now(),
@@ -1083,6 +1089,92 @@
     }
   }
 
+  function sanitizeCachedVehicle(v) {
+    if (!v || !v.battery) return v;
+    const soc = v.battery.chargePercent;
+    const kwhr = v.battery.kwhr;
+    const cap = v.battery.capacityKwhr;
+    const badSoc = soc !== null && soc !== undefined && (soc < 0 || soc > 100);
+    const badKwh = kwhr !== null && kwhr !== undefined && (kwhr < 0 || kwhr > 220);
+    const badCap = cap !== null && cap !== undefined && (cap < 70 || cap > 220 || Math.abs(cap - 65.535) <= 0.05);
+    if (!badSoc && !badKwh && !badCap) return v;
+    const clean = {
+      ...v,
+      bmsSentinel: true,
+      battery: {
+        ...v.battery,
+        chargePercent: badSoc ? null : soc,
+        kwhr: badSoc || badKwh ? null : kwhr,
+        capacityKwhr: badSoc || badCap ? null : cap,
+      },
+    };
+    if (badSoc && v.range) {
+      clean.range = {
+        ...v.range,
+        estimatedRangeKm: v.range.estimatedRangeKm !== null && v.range.estimatedRangeKm <= 1200 ? v.range.estimatedRangeKm : null,
+        estimatedRangeMi: v.range.estimatedRangeKm !== null && v.range.estimatedRangeKm <= 1200 ? v.range.estimatedRangeMi : null,
+        epaRangeKm: v.range.epaRangeKm !== null && v.range.epaRangeKm <= 1200 ? v.range.epaRangeKm : null,
+        epaRangeMi: v.range.epaRangeKm !== null && v.range.epaRangeKm <= 1200 ? v.range.epaRangeMi : null,
+      };
+    }
+    return clean;
+  }
+
+  function mergeVehicleWithLastGood(prevRaw, nextRaw) {
+    const prev = sanitizeCachedVehicle(prevRaw);
+    const next = sanitizeCachedVehicle(nextRaw);
+    if (!prev || !next || prev.vehicleId !== next.vehicleId) return next;
+    const merged = { ...next };
+    if (next.bmsSentinel || next.battery.chargePercent === null) {
+      merged.battery = {
+        ...next.battery,
+        chargePercent: next.battery.chargePercent ?? prev.battery.chargePercent,
+        kwhr: next.battery.kwhr ?? prev.battery.kwhr,
+        capacityKwhr: next.battery.capacityKwhr ?? prev.battery.capacityKwhr,
+        healthLevel: next.battery.healthLevel ?? prev.battery.healthLevel,
+        unavailableChargePercent: next.battery.unavailableChargePercent ?? prev.battery.unavailableChargePercent,
+        minCellTemp: next.battery.minCellTemp ?? prev.battery.minCellTemp,
+        maxCellTemp: next.battery.maxCellTemp ?? prev.battery.maxCellTemp,
+      };
+      merged.range = {
+        ...next.range,
+        estimatedRangeKm: next.range.estimatedRangeKm ?? prev.range.estimatedRangeKm,
+        estimatedRangeMi: next.range.estimatedRangeMi ?? prev.range.estimatedRangeMi,
+        epaRangeKm: next.range.epaRangeKm ?? prev.range.epaRangeKm,
+        epaRangeMi: next.range.epaRangeMi ?? prev.range.epaRangeMi,
+        unavailableRangeKm: next.range.unavailableRangeKm ?? prev.range.unavailableRangeKm,
+        unavailableRangeMi: next.range.unavailableRangeMi ?? prev.range.unavailableRangeMi,
+        fullEstimatedRangeMi: next.range.fullEstimatedRangeMi ?? prev.range.fullEstimatedRangeMi,
+        fullEpaRangeMi: next.range.fullEpaRangeMi ?? prev.range.fullEpaRangeMi,
+        impliedMiPerKwh: next.range.impliedMiPerKwh ?? prev.range.impliedMiPerKwh,
+      };
+    }
+    if (next.charging.limitPercent === null && prev.charging.limitPercent !== null) {
+      merged.charging = { ...next.charging, limitPercent: prev.charging.limitPercent };
+    }
+    if (next.cabin.interiorTemp === null || next.cabin.exteriorTemp === null) {
+      merged.cabin = {
+        ...next.cabin,
+        interiorTemp: next.cabin.interiorTemp ?? prev.cabin.interiorTemp,
+        exteriorTemp: next.cabin.exteriorTemp ?? prev.cabin.exteriorTemp,
+      };
+    }
+    if (next.chassis.odometerKm === null && prev.chassis.odometerKm !== null) {
+      merged.chassis = {
+        ...next.chassis,
+        odometerKm: prev.chassis.odometerKm,
+        odometerMi: prev.chassis.odometerMi,
+      };
+    }
+    return merged;
+  }
+
+  function mergeVehiclesList(prevList, nextList) {
+    if (!Array.isArray(nextList) || !nextList.length) return prevList;
+    const prevById = new Map((prevList || []).map((v) => [v.vehicleId, v]));
+    return nextList.map((v) => mergeVehicleWithLastGood(prevById.get(v.vehicleId), v));
+  }
+
   async function refreshVehicles(silent = false) {
     if (state.demo) {
       DEMO_VEHICLE.system.lastUpdatedMs = Date.now();
@@ -1104,15 +1196,24 @@
       if (data.session) {
         state.session = data.session;
       }
+      let sawSentinel = false;
       if (Array.isArray(data.vehicles) && data.vehicles.length) {
-        state.vehicles = data.vehicles;
+        sawSentinel = data.vehicles.some((v) => v.bmsSentinel);
+        state.vehicles = mergeVehiclesList(state.vehicles, data.vehicles);
       }
       if (data.rawRedacted) {
         state.rawRedacted = data.rawRedacted;
       }
       persistSessionIfAllowed();
       renderAll();
-      if (!silent) showToast('Vehicle state updated', 'success');
+      if (!silent) {
+        showToast(
+          sawSentinel
+            ? 'BMS waking up — kept last valid battery reading'
+            : 'Vehicle state updated',
+          sawSentinel ? 'info' : 'success'
+        );
+      }
     } catch (err) {
       if (err.status === 401) {
         showToast('Session expired — please sign in again', 'error');
@@ -1785,10 +1886,38 @@ async function fetchLiveVehicle(cache) {
     region: CONFIG.region,
   });
   const vehicles = Array.isArray(data.vehicles) ? data.vehicles : [];
-  const chosen =
+  let chosen =
     (CONFIG.vehicleId && vehicles.find((x) => x.vehicleId === CONFIG.vehicleId)) ||
     vehicles[0] ||
     cache.vehicle;
+  const prev = cache.vehicle;
+  if (
+    chosen &&
+    prev &&
+    prev.vehicleId === chosen.vehicleId &&
+    (chosen.bmsSentinel || !chosen.battery || chosen.battery.chargePercent === null)
+  ) {
+    const prevSoc = prev.battery && prev.battery.chargePercent;
+    const prevValid = prevSoc !== null && prevSoc !== undefined && prevSoc >= 0 && prevSoc <= 100;
+    if (prevValid) {
+      chosen = {
+        ...chosen,
+        battery: {
+          ...chosen.battery,
+          chargePercent: chosen.battery.chargePercent ?? prev.battery.chargePercent,
+          kwhr: chosen.battery.kwhr ?? prev.battery.kwhr,
+          capacityKwhr: chosen.battery.capacityKwhr ?? prev.battery.capacityKwhr,
+        },
+        range: {
+          ...chosen.range,
+          estimatedRangeKm: chosen.range.estimatedRangeKm ?? prev.range.estimatedRangeKm,
+          estimatedRangeMi: chosen.range.estimatedRangeMi ?? prev.range.estimatedRangeMi,
+          epaRangeKm: chosen.range.epaRangeKm ?? prev.range.epaRangeKm,
+          epaRangeMi: chosen.range.epaRangeMi ?? prev.range.epaRangeMi,
+        },
+      };
+    }
+  }
   const nextCache = {
     session: data.session || sess,
     vehicle: chosen,
@@ -2214,7 +2343,7 @@ Script.complete();
 
     // Paint cached vehicle state immediately so pull-to-refresh never flashes the login screen
     if (Array.isArray(saved.cachedVehicles) && saved.cachedVehicles.length) {
-      state.vehicles = saved.cachedVehicles;
+      state.vehicles = saved.cachedVehicles.map(sanitizeCachedVehicle);
       enterMainView();
     } else {
       $('auth-view').hidden = true;
@@ -2235,10 +2364,14 @@ Script.complete();
         state.session = data.session;
       }
       if (Array.isArray(data.vehicles) && data.vehicles.length) {
-        state.vehicles = data.vehicles;
+        const sawSentinel = data.vehicles.some((v) => v.bmsSentinel);
+        state.vehicles = mergeVehiclesList(state.vehicles, data.vehicles);
         state.rawRedacted = data.rawRedacted;
         persistSessionIfAllowed();
         enterMainView();
+        if (sawSentinel) {
+          showToast('BMS waking up — kept last valid battery reading', 'info');
+        }
       }
     } catch (err) {
       if (err && err.status === 401) {
