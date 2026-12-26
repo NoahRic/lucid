@@ -21,7 +21,7 @@
       href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./styles.css?v=20261226e" />
+    <link rel="stylesheet" href="./styles.css?v=20261226g" />
     <script>
       try {
         if (localStorage.getItem('lucid_gravity_session_v1')) {
@@ -182,6 +182,7 @@
               <div class="hero-visual-col">
                 <div class="hero-car-frame">
                   <img
+                    id="hero-car-img"
                     src="./assets/gravity-hero.jpg"
                     alt="Lucid Gravity"
                     class="hero-car-img"
@@ -277,6 +278,19 @@
                   </span>
                   <span class="action-title" id="lbl-toggle-climate">Climate</span>
                   <span class="action-sub" id="sub-toggle-climate">Off</span>
+                </button>
+
+                <button type="button" class="action-tile" data-cmd="toggle_keyless" id="btn-toggle-keyless">
+                  <span class="action-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                      <circle cx="7.5" cy="14.5" r="3.5" />
+                      <path d="M10.5 12L19 3.5" />
+                      <path d="M16 6.5l2.5 2.5" />
+                      <path d="M13.5 9l2 2" />
+                    </svg>
+                  </span>
+                  <span class="action-title">Keyless</span>
+                  <span class="action-sub" id="sub-toggle-keyless">Off</span>
                 </button>
 
                 <button type="button" class="action-tile" data-cmd="toggle_frunk" id="btn-toggle-frunk">
@@ -944,6 +958,29 @@
               <pre id="raw-json-pre" class="json-pre">No payload loaded yet.</pre>
             </section>
 
+            <!-- iOS Home Screen Widget (Scriptable) -->
+            <section class="surface-card">
+              <div class="section-head">
+                <div>
+                  <h2>iOS Home Screen Widget (Scriptable)</h2>
+                  <p class="section-note">
+                    Medium widget showing Estimated Range (mi), Battery %, live Charging Rate &amp; ETA, plus Unlock, Climate &amp; Keyless Drive buttons.
+                  </p>
+                </div>
+              </div>
+              <p class="section-note">
+                1. Install the free <strong>Scriptable</strong> app on iPhone. 2. Tap <strong>Copy Widget Script</strong> below (pre-filled with your revocable refresh token — never your password). 3. In Scriptable, tap <strong>+</strong>, paste, and name it <code>Gravity Widget</code>. 4. Add a Medium Scriptable widget to your Home Screen and select <code>Gravity Widget</code>.
+              </p>
+              <div class="btn-row wrap spaced-top">
+                <button type="button" id="copy-scriptable-btn" class="btn btn-primary btn-sm">
+                  Copy Widget Script
+                </button>
+                <button type="button" id="download-scriptable-btn" class="btn btn-secondary btn-sm">
+                  Download Gravity Widget.js
+                </button>
+              </div>
+            </section>
+
             <!-- Preferences & Session -->
             <section class="surface-card">
               <div class="section-head">
@@ -959,6 +996,18 @@
                   <input id="pref-auto-wake" type="checkbox" checked />
                   <span>Automatically wake vehicle before remote commands</span>
                 </label>
+                <div class="field-group">
+                  <label for="pref-paint-color">Vehicle Photo Color</label>
+                  <select id="pref-paint-color">
+                    <option value="auto" selected>Auto (match vehicle paint)</option>
+                    <option value="green">Aurora Green</option>
+                    <option value="white">Stellar White</option>
+                    <option value="grey">Quantum Grey</option>
+                    <option value="silver">Lunar Titanium</option>
+                    <option value="bronze">Supernova Bronze</option>
+                    <option value="black">Abyss Black</option>
+                  </select>
+                </div>
                 <div class="field-group">
                   <label for="pref-api-url">Custom API Endpoint Override (optional)</label>
                   <div class="inline-input-row">
@@ -1026,7 +1075,7 @@
 
     <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-    <script src="./config.js?v=20261226e"></script>
-    <script src="./app.js?v=20261226e"></script>
+    <script src="./config.js?v=20261226g"></script>
+    <script src="./app.js?v=20261226g"></script>
   </body>
 </html>

@@ -72,7 +72,7 @@ function createRateLimiter({ keyPrefix, windowMs, max }) {
   };
 }
 
-// Require Origin header matching noahric.dev (or this Cloud Run service) on POST /api/* in production
+// Require Origin header matching noahric.dev (or this Cloud Run service) on /api/login in production
 function requireAppOrigin(req, res, next) {
   if (!IS_CLOUD_RUN) return next();
   const origin = req.get('origin') || '';
@@ -80,6 +80,16 @@ function requireAppOrigin(req, res, next) {
     return res.status(403).json({ error: 'Requests must originate from noahric.dev' });
   }
   return next();
+}
+
+// Allow browser origin OR native Scriptable iOS widget client (requires valid Lucid tokens & rate-limited)
+function requireAppOriginOrWidget(req, res, next) {
+  if (!IS_CLOUD_RUN) return next();
+  const origin = req.get('origin') || '';
+  if (isAllowedOrigin(origin)) return next();
+  const client = req.get('x-lucid-client') || '';
+  if (client === 'scriptable-gravity-widget') return next();
+  return res.status(403).json({ error: 'Requests must originate from noahric.dev or the Gravity widget' });
 }
 
 // Optional account email hash allowlist (comma-separated SHA-256 hex of lowercased email)
@@ -121,7 +131,7 @@ app.post('/api/login', requireAppOrigin, loginLimiter, async (req, res) => {
   }
 });
 
-app.post('/api/token/refresh', requireAppOrigin, apiLimiter, async (req, res) => {
+app.post('/api/token/refresh', requireAppOriginOrWidget, apiLimiter, async (req, res) => {
   try {
     const { refreshToken, region } = req.body || {};
     const session = await refreshSession({ refreshToken, region: region || 'us' });
@@ -131,7 +141,7 @@ app.post('/api/token/refresh', requireAppOrigin, apiLimiter, async (req, res) =>
   }
 });
 
-app.post('/api/refresh', requireAppOrigin, apiLimiter, async (req, res) => {
+app.post('/api/refresh', requireAppOriginOrWidget, apiLimiter, async (req, res) => {
   try {
     const { idToken, refreshToken, expiryTimeSec, region } = req.body || {};
     const result = await fetchVehicles({
@@ -146,7 +156,7 @@ app.post('/api/refresh', requireAppOrigin, apiLimiter, async (req, res) => {
   }
 });
 
-app.post('/api/command', requireAppOrigin, apiLimiter, async (req, res) => {
+app.post('/api/command', requireAppOriginOrWidget, apiLimiter, async (req, res) => {
   try {
     const { idToken, refreshToken, expiryTimeSec, region, vehicleId, command, params, autoWake } =
       req.body || {};

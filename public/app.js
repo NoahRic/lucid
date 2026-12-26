@@ -26,6 +26,7 @@
       autoRefresh: false,
       autoWake: true,
       customApiUrl: '',
+      paintColor: 'auto',
     },
   };
 
@@ -385,9 +386,38 @@
     }
   }
 
+  function resolvePaintAsset(v) {
+    const map = {
+      green: 'gravity-green.jpg',
+      white: 'gravity-white.jpg',
+      grey: 'gravity-grey.jpg',
+      silver: 'gravity-silver.jpg',
+      bronze: 'gravity-bronze.jpg',
+      black: 'gravity-hero.jpg',
+    };
+    if (state.prefs.paintColor && state.prefs.paintColor !== 'auto' && map[state.prefs.paintColor]) {
+      return map[state.prefs.paintColor];
+    }
+    const raw = String((v && v.config && v.config.paintColor) || '').toUpperCase();
+    if (raw.includes('GREEN') || raw.includes('AURORA') || raw === '11') return map.green;
+    if (raw.includes('WHITE') || raw.includes('STELLAR') || raw === '2') return map.white;
+    if (raw.includes('GREY') || raw.includes('GRAY') || raw.includes('QUANTUM') || raw === '5') return map.grey;
+    if (raw.includes('TITANIUM') || raw.includes('SILVER') || raw.includes('LUNAR') || raw === '10' || raw === '4') return map.silver;
+    if (raw.includes('BRONZE') || raw.includes('GOLD') || raw.includes('SUPERNOVA') || raw === '12' || raw === '1') return map.bronze;
+    return map.black;
+  }
+
   function renderAll() {
     const v = currentVehicle();
     if (!v) return;
+
+    const heroImg = $('hero-car-img');
+    if (heroImg) {
+      const targetSrc = `./assets/${resolvePaintAsset(v)}`;
+      if (heroImg.getAttribute('src') !== targetSrc) {
+        heroImg.setAttribute('src', targetSrc);
+      }
+    }
 
     const unit = state.prefs.unit;
     document.querySelectorAll('[data-dist-unit]').forEach((el) => {
@@ -504,6 +534,14 @@
 
     $('btn-toggle-climate').classList.toggle('is-active', hvacActive);
     $('sub-toggle-climate').textContent = hvacActive ? 'Active' : 'Off';
+
+    const keylessActive = isEnumOn(v.system.keylessDriving) || String(v.system.keylessDriving) === '1';
+    if ($('btn-toggle-keyless')) {
+      $('btn-toggle-keyless').classList.toggle('is-active', keylessActive);
+    }
+    if ($('sub-toggle-keyless')) {
+      $('sub-toggle-keyless').textContent = keylessActive ? 'Active' : 'Off';
+    }
 
     const frunkOpen = isOpenClosure(v.body.frontCargo);
     $('btn-toggle-frunk').classList.toggle('is-active', frunkOpen);
@@ -1325,6 +1363,7 @@
     $('main-view').hidden = false;
     $('pref-auto-refresh').checked = state.prefs.autoRefresh;
     $('pref-auto-wake').checked = state.prefs.autoWake;
+    if ($('pref-paint-color')) $('pref-paint-color').value = state.prefs.paintColor || 'auto';
     $('pref-api-url').value = state.prefs.customApiUrl || '';
     renderAll();
     syncAutoRefresh();
@@ -1621,6 +1660,508 @@
       }
     });
 
+    // Copy / Download Scriptable iOS Home Screen Widget
+    const buildScriptableWidget = () => {
+      const v = currentVehicle();
+      const apiBase =
+        getApiBase() ||
+        (window.LUCID_APP_CONFIG && window.LUCID_APP_CONFIG.defaultApiBaseUrl) ||
+        window.location.origin;
+      const refreshToken = (state.session && state.session.refreshToken) || '';
+      const vehicleId = (v && v.vehicleId && !state.demo) ? v.vehicleId : '';
+      const region = state.region || 'us';
+      const unit = state.prefs.unit || 'mi';
+      const defaultTempC = state.targetTempC || 21;
+      const paintFile = resolvePaintAsset(v);
+      const heroImageUrl = `https://noahric.dev/lucid/assets/${paintFile}`;
+
+      return `// Variables used by Scriptable.
+// These must be at the very top of the file. Do not edit.
+// icon-color: deep-gray; icon-glyph: car;
+//
+// Lucid Gravity — iOS Home Screen Widget (Medium / Small / Large)
+// Displays Estimated Range (mi), Battery %, live Charging Rate & ETA,
+// plus interactive Unlock, Climate, and Keyless Drive quick actions.
+
+const CONFIG = {
+  apiBase: ${JSON.stringify(apiBase)},
+  appUrl: "https://noahric.dev/lucid/",
+  heroImageUrl: ${JSON.stringify(heroImageUrl)},
+  region: ${JSON.stringify(region)},
+  vehicleId: ${JSON.stringify(vehicleId)},
+  refreshToken: ${JSON.stringify(refreshToken)},
+  unit: ${JSON.stringify(unit)}, // "mi" or "km"
+  climateTempC: ${JSON.stringify(defaultTempC)},
+  autoWake: true,
+};
+
+const KM_TO_MI = 0.6213711922;
+const fm = FileManager.local();
+const cacheDir = fm.cacheDirectory();
+const statePath = fm.joinPath(cacheDir, "gravity_widget_state_v1.json");
+const imgPath = fm.joinPath(cacheDir, ${JSON.stringify('gravity_widget_' + paintFile)});
+
+function loadCache() {
+  try {
+    if (fm.fileExists(statePath)) {
+      return JSON.parse(fm.readString(statePath));
+    }
+  } catch (e) {}
+  return { session: null, vehicle: null, updatedAt: 0 };
+}
+
+function saveCache(obj) {
+  try {
+    fm.writeString(statePath, JSON.stringify(obj));
+  } catch (e) {}
+}
+
+async function apiPost(path, body) {
+  const req = new Request(CONFIG.apiBase + path);
+  req.method = "POST";
+  req.timeoutInterval = 18;
+  req.headers = {
+    "Content-Type": "application/json",
+    "X-Lucid-Client": "scriptable-gravity-widget",
+  };
+  req.body = JSON.stringify(body);
+  const res = await req.loadJSON();
+  if (res && res.error) throw new Error(res.error);
+  return res;
+}
+
+async function loadHeroImage() {
+  try {
+    if (fm.fileExists(imgPath)) {
+      return fm.readImage(imgPath);
+    }
+    const req = new Request(CONFIG.heroImageUrl);
+    req.timeoutInterval = 15;
+    const img = await req.loadImage();
+    if (img) {
+      fm.writeImage(imgPath, img);
+      return img;
+    }
+  } catch (e) {}
+  return null;
+}
+
+function isEnumOn(raw) {
+  const s = String(raw || "").toUpperCase().trim();
+  if (!s || /(^|_)(OFF|DISABLED|UNAVAILABLE|INACTIVE|UNKNOWN|IDLE)$/.test(s)) return false;
+  return /(^|_)(ON|ENABLED|ACTIVE)$/.test(s) || s === "TRUE";
+}
+
+function isLocked(v) {
+  const s = String((v && v.body && v.body.doorLocks) || "").toUpperCase();
+  return s === "2" || (s.includes("LOCKED") && !s.includes("UNLOCKED"));
+}
+
+function isClimateActive(v) {
+  const s = String((v && v.hvac && v.hvac.power) || "").toUpperCase();
+  return ["1", "3", "5", "6", "7"].includes(s) ||
+    s.includes("ON") || s.includes("PRECONDITION") || s.includes("KEEP");
+}
+
+function isKeylessActive(v) {
+  const raw = v && v.system && v.system.keylessDriving;
+  return isEnumOn(raw) || String(raw) === "1";
+}
+
+function isCharging(v) {
+  const s = String((v && v.charging && v.charging.state) || "").toUpperCase();
+  return s === "8" || (s.includes("CHARGING") && !s.includes("NOT") && !s.includes("STOP"));
+}
+
+async function fetchLiveVehicle(cache) {
+  if (!CONFIG.refreshToken) {
+    throw new Error("Sign in at noahric.dev/lucid first, then copy the widget script from Specs & API.");
+  }
+  const sess = cache.session || {};
+  const data = await apiPost("/api/refresh", {
+    idToken: sess.idToken || "",
+    refreshToken: sess.refreshToken || CONFIG.refreshToken,
+    expiryTimeSec: sess.expiryTimeSec || 0,
+    region: CONFIG.region,
+  });
+  const vehicles = Array.isArray(data.vehicles) ? data.vehicles : [];
+  const chosen =
+    (CONFIG.vehicleId && vehicles.find((x) => x.vehicleId === CONFIG.vehicleId)) ||
+    vehicles[0] ||
+    cache.vehicle;
+  const nextCache = {
+    session: data.session || sess,
+    vehicle: chosen,
+    updatedAt: Date.now(),
+  };
+  saveCache(nextCache);
+  return nextCache;
+}
+
+async function runAction(actionName) {
+  const cache = loadCache();
+  let current = cache;
+  if (!current.vehicle) {
+    current = await fetchLiveVehicle(cache);
+  }
+  const v = current.vehicle;
+  if (!v || !v.vehicleId) throw new Error("No vehicle found");
+
+  let command = actionName;
+  let params = {};
+  let toastTitle = "Gravity";
+  let toastBody = "Command sent";
+
+  if (actionName === "toggle_lock") {
+    const locked = isLocked(v);
+    command = locked ? "unlock" : "lock";
+    toastBody = locked ? "Doors unlocked" : "Doors locked";
+  } else if (actionName === "toggle_climate") {
+    const active = isClimateActive(v);
+    command = active ? "climate_off" : "climate_on";
+    if (!active) params = { tempC: CONFIG.climateTempC };
+    toastBody = active ? "Cabin climate turned off" : "Cabin climate started";
+  } else if (actionName === "toggle_keyless") {
+    const active = isKeylessActive(v);
+    command = active ? "keyless_driving_off" : "keyless_driving_on";
+    toastBody = active ? "Keyless Drive turned off" : "Keyless Drive enabled";
+  }
+
+  const sess = current.session || {};
+  const res = await apiPost("/api/command", {
+    idToken: sess.idToken || "",
+    refreshToken: sess.refreshToken || CONFIG.refreshToken,
+    expiryTimeSec: sess.expiryTimeSec || 0,
+    region: CONFIG.region,
+    vehicleId: v.vehicleId,
+    command,
+    params,
+    autoWake: CONFIG.autoWake,
+  });
+
+  if (res && res.session) {
+    current.session = res.session;
+    saveCache(current);
+  }
+
+  // Optimistically update cached state so widget reflects change right away
+  if (command === "unlock") v.body.doorLocks = "UNLOCKED";
+  if (command === "lock") v.body.doorLocks = "LOCKED";
+  if (command === "climate_on") v.hvac.power = "HVAC_PRECONDITION";
+  if (command === "climate_off") v.hvac.power = "HVAC_OFF";
+  if (command === "keyless_driving_on") v.system.keylessDriving = "KEYLESS_DRIVING_ON";
+  if (command === "keyless_driving_off") v.system.keylessDriving = "KEYLESS_DRIVING_OFF";
+  saveCache(current);
+
+  const n = new Notification();
+  n.title = toastTitle;
+  n.body = toastBody;
+  await n.schedule();
+  return current;
+}
+
+function drawSocBar(pct, limitPct, charging) {
+  const w = 156;
+  const h = 7;
+  const ctx = new DrawContext();
+  ctx.size = new Size(w, h);
+  ctx.opaque = false;
+  ctx.respectScreenScale = true;
+
+  const track = new Path();
+  track.addRoundedRect(new Rect(0, 1, w, h - 2), 3, 3);
+  ctx.addPath(track);
+  ctx.setFillColor(new Color("#ffffff", 0.14));
+  ctx.fillPath();
+
+  const fillW = Math.max(4, Math.min(w, (Math.max(0, Math.min(100, pct || 0)) / 100) * w));
+  const fill = new Path();
+  fill.addRoundedRect(new Rect(0, 1, fillW, h - 2), 3, 3);
+  ctx.addPath(fill);
+  ctx.setFillColor(new Color(charging ? "#63c497" : "#d9bc8c"));
+  ctx.fillPath();
+
+  const limX = Math.max(2, Math.min(w - 3, ((limitPct || 80) / 100) * w));
+  ctx.setFillColor(new Color("#f4f2ee", 0.85));
+  ctx.fillRect(new Rect(limX, 0, 1.5, h));
+
+  return ctx.getImage();
+}
+
+function formatTemp(t) {
+  if (!t || t.c === null || t.c === undefined) return null;
+  return CONFIG.unit === "mi" ? Math.round(t.f) + "\\u00B0F" : t.c.toFixed(0) + "\\u00B0C";
+}
+
+function formatDuration(mins) {
+  if (mins === null || mins === undefined) return "";
+  if (mins < 60) return mins + "m";
+  return Math.floor(mins / 60) + "h " + (mins % 60) + "m";
+}
+
+function formatEta(mins) {
+  if (mins === null || mins === undefined) return "";
+  const d = new Date(Date.now() + mins * 60000);
+  const h = d.getHours();
+  const m = String(d.getMinutes()).padStart(2, "0");
+  const ampm = h >= 12 ? "PM" : "AM";
+  const h12 = h % 12 || 12;
+  return h12 + ":" + m + " " + ampm;
+}
+
+function addActionButton(parentStack, symbolName, fallbackSymbol, label, active, actionKey) {
+  const btn = parentStack.addStack();
+  btn.layoutHorizontally();
+  btn.centerAlignContent();
+  btn.cornerRadius = 11;
+  btn.backgroundColor = active ? new Color("#d9bc8c", 0.22) : new Color("#1a1f29", 0.95);
+  btn.borderWidth = 1;
+  btn.borderColor = active ? new Color("#d9bc8c", 0.55) : new Color("#f4f2ee", 0.10);
+  btn.setPadding(7, 10, 7, 10);
+  btn.size = new Size(0, 34);
+  btn.url = URLScheme.forRunningScript() + "?action=" + encodeURIComponent(actionKey);
+
+  btn.addSpacer();
+  let sym = SFSymbol.named(symbolName) || SFSymbol.named(fallbackSymbol);
+  if (sym) {
+    sym.applyMediumWeight();
+    const img = btn.addImage(sym.image);
+    img.imageSize = new Size(14, 14);
+    img.tintColor = active ? new Color("#ebd3a8") : new Color("#f4f2ee");
+    btn.addSpacer(5);
+  }
+  const txt = btn.addText(label);
+  txt.font = Font.semiboldSystemFont(11.5);
+  txt.textColor = active ? new Color("#ebd3a8") : new Color("#f4f2ee");
+  txt.lineLimit = 1;
+  btn.addSpacer();
+}
+
+async function buildWidget(v, stale) {
+  const w = new ListWidget();
+  w.url = CONFIG.appUrl;
+  w.setPadding(12, 14, 12, 14);
+  w.refreshAfterDate = new Date(Date.now() + 1000 * 60 * 10);
+
+  const grad = new LinearGradient();
+  grad.locations = [0, 1];
+  grad.colors = [new Color("#151922"), new Color("#0b0d10")];
+  w.backgroundGradient = grad;
+
+  if (!v) {
+    const t = w.addText("Gravity");
+    t.font = Font.boldSystemFont(16);
+    t.textColor = new Color("#f4f2ee");
+    const sub = w.addText("Tap to sign in at noahric.dev/lucid");
+    sub.font = Font.systemFont(12);
+    sub.textColor = new Color("#a2a8b4");
+    return w;
+  }
+
+  const estKm = v.range && v.range.estimatedRangeKm !== null ? v.range.estimatedRangeKm : v.range && v.range.epaRangeKm;
+  const estVal = estKm !== null && estKm !== undefined
+    ? Math.round(CONFIG.unit === "mi" ? estKm * KM_TO_MI : estKm)
+    : "--";
+  const soc = v.battery && v.battery.chargePercent !== null ? Math.round(v.battery.chargePercent) : "--";
+  const limitPct = (v.charging && v.charging.limitPercent) || 80;
+  const charging = isCharging(v);
+  const locked = isLocked(v);
+  const climateOn = isClimateActive(v);
+  const keylessOn = isKeylessActive(v);
+  const inTemp = formatTemp(v.cabin && v.cabin.interiorTemp);
+
+  const heroImg = await loadHeroImage();
+
+  // TOP ROW: Telemetry (left) + Gravity photo (right)
+  const top = w.addStack();
+  top.layoutHorizontally();
+  top.topAlignContent();
+
+  const left = top.addStack();
+  left.layoutVertically();
+
+  // Header line: Vehicle Name + Cabin Temp
+  const headRow = left.addStack();
+  headRow.layoutHorizontally();
+  headRow.centerAlignContent();
+  const titleTxt = headRow.addText(((v.config && v.config.nickname) || "Gravity").toUpperCase());
+  titleTxt.font = Font.boldSystemFont(10.5);
+  titleTxt.textColor = new Color("#d9bc8c");
+  titleTxt.lineLimit = 1;
+  if (inTemp) {
+    const tSep = headRow.addText("  ·  " + inTemp);
+    tSep.font = Font.mediumSystemFont(10.5);
+    tSep.textColor = new Color("#a2a8b4");
+  }
+  if (stale) {
+    const stTxt = headRow.addText("  ·  cached");
+    stTxt.font = Font.systemFont(9.5);
+    stTxt.textColor = new Color("#707785");
+  }
+
+  left.addSpacer(2);
+
+  // Hero Estimated Range + Battery %
+  const rangeRow = left.addStack();
+  rangeRow.layoutHorizontally();
+  rangeRow.bottomAlignContent();
+  const numTxt = rangeRow.addText(String(estVal));
+  numTxt.font = Font.boldRoundedSystemFont(30);
+  numTxt.textColor = new Color("#f4f2ee");
+  rangeRow.addSpacer(3);
+  const unitTxt = rangeRow.addText(CONFIG.unit);
+  unitTxt.font = Font.mediumSystemFont(13);
+  unitTxt.textColor = new Color("#a2a8b4");
+  rangeRow.addSpacer(8);
+  const socTxt = rangeRow.addText(soc + "%");
+  socTxt.font = Font.semiboldRoundedSystemFont(15);
+  socTxt.textColor = charging ? new Color("#63c497") : new Color("#ebd3a8");
+
+  left.addSpacer(4);
+
+  // Thin SoC progress bar
+  const barImg = left.addImage(drawSocBar(soc, limitPct, charging));
+  barImg.imageSize = new Size(156, 7);
+
+  left.addSpacer(5);
+
+  // Dynamic Status Line: Charging Rate + ETA when charging, else Cabin/Outside Temp or Lock
+  if (charging) {
+    const kw = v.charging && v.charging.rateKw ? v.charging.rateKw.toFixed(1) + " kW" : "Charging";
+    const mph = v.charging && v.charging.rateMph
+      ? Math.round(CONFIG.unit === "mi" ? v.charging.rateMph : v.charging.rateMph / KM_TO_MI) + " " + CONFIG.unit + "/hr"
+      : "";
+    const mins = v.charging && v.charging.minutesRemaining;
+    const etaStr = mins ? formatDuration(mins) + " (" + formatEta(mins) + ")" : "";
+    const chgLine = left.addText(["\\u26A1 " + kw, mph, etaStr].filter(Boolean).join(" · "));
+    chgLine.font = Font.semiboldSystemFont(10.5);
+    chgLine.textColor = new Color("#63c497");
+    chgLine.lineLimit = 1;
+  } else {
+    const outTemp = v.cabin && !v.cabin.exteriorTempGlitch ? formatTemp(v.cabin.exteriorTemp) : null;
+    const statusParts = [locked ? "Locked" : "Unlocked"];
+    if (outTemp) statusParts.push(outTemp + " outside");
+    const subLine = left.addText(statusParts.join(" · "));
+    subLine.font = Font.mediumSystemFont(10.5);
+    subLine.textColor = new Color("#8f96a3");
+    subLine.lineLimit = 1;
+  }
+
+  top.addSpacer();
+
+  // Right side: Gravity SUV image (on Medium/Large)
+  if (config.widgetFamily !== "small" && heroImg) {
+    const right = top.addStack();
+    right.layoutVertically();
+    right.centerAlignContent();
+    const car = right.addImage(heroImg);
+    car.imageSize = new Size(134, 76);
+    car.cornerRadius = 10;
+    car.contentMode = "aspectFill";
+  }
+
+  w.addSpacer(10);
+
+  // BOTTOM ROW: 3 Interactive Quick Actions (Unlock, Climate, Keyless Drive)
+  if (config.widgetFamily !== "small") {
+    const actions = w.addStack();
+    actions.layoutHorizontally();
+    actions.centerAlignContent();
+    actions.spacing = 8;
+
+    addActionButton(
+      actions,
+      locked ? "lock.fill" : "lock.open.fill",
+      "lock.fill",
+      locked ? "Unlock" : "Lock",
+      !locked,
+      "toggle_lock"
+    );
+    addActionButton(
+      actions,
+      "fan.fill",
+      "snowflake",
+      climateOn ? "Climate On" : "Climate",
+      climateOn,
+      "toggle_climate"
+    );
+    addActionButton(
+      actions,
+      "key.fill",
+      "key",
+      keylessOn ? "Keyless On" : "Keyless",
+      keylessOn,
+      "toggle_keyless"
+    );
+  }
+
+  return w;
+}
+
+// Entrypoint
+const action = args.queryParameters && args.queryParameters.action;
+let cache = loadCache();
+let stale = false;
+
+if (action) {
+  try {
+    cache = await runAction(action);
+  } catch (err) {
+    const n = new Notification();
+    n.title = "Gravity Command Failed";
+    n.body = String(err.message || err);
+    await n.schedule();
+  }
+} else {
+  try {
+    cache = await fetchLiveVehicle(cache);
+  } catch (err) {
+    stale = true;
+  }
+}
+
+const widget = await buildWidget(cache.vehicle, stale);
+if (config.runsInWidget) {
+  Script.setWidget(widget);
+} else {
+  await widget.presentMedium();
+}
+Script.complete();
+`;
+    };
+
+    const copyWidgetBtn = $('copy-scriptable-btn');
+    if (copyWidgetBtn) {
+      copyWidgetBtn.addEventListener('click', async () => {
+        const code = buildScriptableWidget();
+        try {
+          await navigator.clipboard.writeText(code);
+          showToast(
+            state.demo
+              ? 'Copied preview widget script (sign in live first to embed your token)'
+              : 'Copied Gravity Widget.js — paste into Scriptable!',
+            'success'
+          );
+        } catch {
+          showToast('Copy failed — use Download Gravity Widget.js instead', 'error');
+        }
+      });
+    }
+
+    const dlWidgetBtn = $('download-scriptable-btn');
+    if (dlWidgetBtn) {
+      dlWidgetBtn.addEventListener('click', () => {
+        const code = buildScriptableWidget();
+        const blob = new Blob([code], { type: 'application/javascript;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'Gravity Widget.js';
+        a.click();
+        URL.revokeObjectURL(a.href);
+        showToast('Downloaded Gravity Widget.js', 'success');
+      });
+    }
+
     // Preferences & Logout
     $('pref-auto-refresh').addEventListener('change', (e) => {
       state.prefs.autoRefresh = e.target.checked;
@@ -1631,6 +2172,13 @@
       state.prefs.autoWake = e.target.checked;
       savePrefs();
     });
+    if ($('pref-paint-color')) {
+      $('pref-paint-color').addEventListener('change', (e) => {
+        state.prefs.paintColor = e.target.value || 'auto';
+        savePrefs();
+        renderAll();
+      });
+    }
     $('save-api-url-btn').addEventListener('click', () => {
       state.prefs.customApiUrl = $('pref-api-url').value.trim();
       savePrefs();
