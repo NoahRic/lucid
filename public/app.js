@@ -28,6 +28,7 @@
       customApiUrl: '',
       paintColor: 'auto',
       appearance: 'auto',
+      theme: 'system',
     },
   };
 
@@ -216,6 +217,15 @@
   // DOM helpers
   const $ = (id) => document.getElementById(id);
 
+  function applyTheme() {
+    const mode = state.prefs.theme || 'system';
+    if (mode === 'light' || mode === 'dark') {
+      document.documentElement.setAttribute('data-theme', mode);
+    } else {
+      document.documentElement.removeAttribute('data-theme');
+    }
+  }
+
   function loadPrefs() {
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.prefs) || '{}');
@@ -223,6 +233,7 @@
     } catch {
       // ignore
     }
+    applyTheme();
   }
 
   function savePrefs() {
@@ -1012,7 +1023,7 @@
         .join(' ');
       chartWrap.innerHTML = `
         <svg viewBox="0 0 ${w} ${h}" width="100%" height="72" aria-label="Range snapshot trend">
-          <polyline fill="none" stroke="#d9bc8c" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" points="${pts}" />
+          <polyline fill="none" stroke="var(--gold)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" points="${pts}" />
         </svg>`;
     } else {
       chartWrap.innerHTML = '<span class="muted-empty">Add one more snapshot to plot a trend line.</span>';
@@ -1506,6 +1517,7 @@
     $('main-view').hidden = false;
     $('pref-auto-refresh').checked = state.prefs.autoRefresh;
     $('pref-auto-wake').checked = state.prefs.autoWake;
+    if ($('pref-theme')) $('pref-theme').value = state.prefs.theme || 'system';
     if ($('pref-paint-color')) $('pref-paint-color').value = state.prefs.paintColor || 'auto';
     if ($('pref-appearance')) $('pref-appearance').value = state.prefs.appearance || 'auto';
     $('pref-api-url').value = state.prefs.customApiUrl || '';
@@ -2079,6 +2091,12 @@ async function runAction(actionName) {
   return current;
 }
 
+function dyn(lightHex, darkHex, lightAlpha, darkAlpha) {
+  const l = lightAlpha !== undefined ? new Color(lightHex, lightAlpha) : new Color(lightHex);
+  const d = darkAlpha !== undefined ? new Color(darkHex, darkAlpha) : new Color(darkHex);
+  return Color.dynamic(l, d);
+}
+
 function drawSocBar(pct, limitPct, charging, width, coldBattery, unavailPct) {
   const w = width || 156;
   const h = 7;
@@ -2087,17 +2105,18 @@ function drawSocBar(pct, limitPct, charging, width, coldBattery, unavailPct) {
   ctx.opaque = false;
   ctx.respectScreenScale = true;
 
+  // Appearance-agnostic mid-contrast track & fills readable in both Light and Dark Mode
   const track = new Path();
   track.addRoundedRect(new Rect(0, 1, w, h - 2), 3, 3);
   ctx.addPath(track);
-  ctx.setFillColor(new Color("#ffffff", 0.22));
+  ctx.setFillColor(new Color("#8892a4", 0.30));
   ctx.fillPath();
 
   const fillW = Math.max(4, Math.min(w, (Math.max(0, Math.min(100, Number(pct) || 0)) / 100) * w));
   const fill = new Path();
   fill.addRoundedRect(new Rect(0, 1, fillW, h - 2), 3, 3);
   ctx.addPath(fill);
-  ctx.setFillColor(new Color(charging ? "#6bd1a1" : "#e6c896"));
+  ctx.setFillColor(new Color(charging ? "#2fb37c" : "#cfa45c"));
   ctx.fillPath();
 
   // When cold-soaked with unavailable range, tint the locked-away portion icy blue like the Lucid app
@@ -2106,15 +2125,17 @@ function drawSocBar(pct, limitPct, charging, width, coldBattery, unavailPct) {
     const coldPath = new Path();
     coldPath.addRoundedRect(new Rect(fillW - coldW, 1, coldW, h - 2), 3, 3);
     ctx.addPath(coldPath);
-    ctx.setFillColor(new Color("#7dd3fc"));
+    ctx.setFillColor(new Color("#38bdf8"));
     ctx.fillPath();
   }
 
-  // Only draw the charge-limit tick when the API reports a real cap below 100%
+  // Only draw the charge-limit tick when the API reports a real cap below 100% (dual-tone for light/dark legibility)
   if (limitPct !== null && limitPct !== undefined && limitPct >= 50 && limitPct < 100) {
     const limX = Math.max(2, Math.min(w - 3, (limitPct / 100) * w));
-    ctx.setFillColor(new Color("#ffffff", 0.9));
-    ctx.fillRect(new Rect(limX, 0, 1.5, h));
+    ctx.setFillColor(new Color("#1e293b", 0.75));
+    ctx.fillRect(new Rect(limX - 0.5, 0, 2.5, h));
+    ctx.setFillColor(new Color("#ffffff", 0.92));
+    ctx.fillRect(new Rect(limX, 0.5, 1.5, h - 1));
   }
 
   return ctx.getImage();
@@ -2146,9 +2167,13 @@ function addActionButton(parentStack, symbolName, fallbackSymbol, label, active,
   btn.layoutHorizontally();
   btn.centerAlignContent();
   btn.cornerRadius = 11;
-  btn.backgroundColor = active ? new Color("#e6c896", 0.28) : new Color("#ffffff", 0.14);
+  btn.backgroundColor = active
+    ? dyn("#b88d44", "#e6c896", 0.18, 0.28)
+    : dyn("#0f172a", "#ffffff", 0.06, 0.14);
   btn.borderWidth = 1;
-  btn.borderColor = active ? new Color("#f0d7a8", 0.65) : new Color("#ffffff", 0.20);
+  btn.borderColor = active
+    ? dyn("#a87d36", "#f0d7a8", 0.45, 0.65)
+    : dyn("#0f172a", "#ffffff", 0.12, 0.20);
   btn.setPadding(7, 6, 7, 6);
   btn.size = new Size(0, 34);
   if (typeof btn.setAction === "function") {
@@ -2157,18 +2182,19 @@ function addActionButton(parentStack, symbolName, fallbackSymbol, label, active,
     btn.url = URLScheme.forRunningScript() + "?action=" + encodeURIComponent(actionKey);
   }
 
+  const fg = active ? dyn("#7d5b1f", "#f5dfb8") : dyn("#14171f", "#ffffff");
   btn.addSpacer();
   const sym = SFSymbol.named(symbolName) || SFSymbol.named(fallbackSymbol);
   if (sym) {
     sym.applyMediumWeight();
     const img = btn.addImage(sym.image);
     img.imageSize = new Size(14, 14);
-    img.tintColor = active ? new Color("#f5dfb8") : new Color("#ffffff");
+    img.tintColor = fg;
     btn.addSpacer(4);
   }
   const txt = btn.addText(label);
   txt.font = Font.semiboldSystemFont(11.5);
-  txt.textColor = active ? new Color("#f5dfb8") : new Color("#ffffff");
+  txt.textColor = fg;
   txt.lineLimit = 1;
   txt.minimumScaleFactor = 0.75;
   btn.addSpacer();
@@ -2182,16 +2208,16 @@ async function buildWidget(v, stale) {
 
   const grad = new LinearGradient();
   grad.locations = [0, 1];
-  grad.colors = [new Color("#3a414f"), new Color("#2a303b")];
+  grad.colors = [dyn("#f8f9fb", "#3a414f"), dyn("#eef0f4", "#2a303b")];
   w.backgroundGradient = grad;
 
   if (!v) {
     const t = w.addText("Gravity");
     t.font = Font.boldSystemFont(16);
-    t.textColor = new Color("#ffffff");
+    t.textColor = dyn("#14171f", "#ffffff");
     const sub = w.addText("Tap to sign in at noahric.dev/lucid");
     sub.font = Font.systemFont(12);
-    sub.textColor = new Color("#cfd5df");
+    sub.textColor = dyn("#565e6d", "#cfd5df");
     return w;
   }
 
@@ -2235,7 +2261,7 @@ async function buildWidget(v, stale) {
   headRow.centerAlignContent();
   const titleTxt = headRow.addText(((v.config && v.config.nickname) || "Gravity").toUpperCase());
   titleTxt.font = Font.boldSystemFont(10.5);
-  titleTxt.textColor = new Color("#ebd3a8");
+  titleTxt.textColor = dyn("#967236", "#ebd3a8");
   titleTxt.lineLimit = 1;
   titleTxt.minimumScaleFactor = 0.75;
   if (stale) {
@@ -2244,7 +2270,7 @@ async function buildWidget(v, stale) {
     if (stSym) {
       const stImg = headRow.addImage(stSym.image);
       stImg.imageSize = new Size(10, 10);
-      stImg.tintColor = new Color("#9ca4b2");
+      stImg.tintColor = dyn("#868e9c", "#9ca4b2");
     }
   }
 
@@ -2256,18 +2282,18 @@ async function buildWidget(v, stale) {
   rangeRow.bottomAlignContent();
   const numTxt = rangeRow.addText(String(estVal));
   numTxt.font = Font.boldRoundedSystemFont(isSmall ? 26 : 30);
-  numTxt.textColor = new Color("#ffffff");
+  numTxt.textColor = dyn("#11141a", "#ffffff");
   numTxt.lineLimit = 1;
   numTxt.minimumScaleFactor = 0.8;
   rangeRow.addSpacer(3);
   const unitTxt = rangeRow.addText(CONFIG.unit);
   unitTxt.font = Font.mediumSystemFont(13);
-  unitTxt.textColor = new Color("#cfd5df");
+  unitTxt.textColor = dyn("#565e6d", "#cfd5df");
   unitTxt.lineLimit = 1;
   rangeRow.addSpacer(8);
   const socTxt = rangeRow.addText(soc + "%");
   socTxt.font = Font.semiboldRoundedSystemFont(15);
-  socTxt.textColor = charging ? new Color("#6bd1a1") : new Color("#f2dcb2");
+  socTxt.textColor = charging ? dyn("#15803d", "#6bd1a1") : dyn("#967236", "#f2dcb2");
   socTxt.lineLimit = 1;
   socTxt.minimumScaleFactor = 0.8;
   if (cold) {
@@ -2279,7 +2305,7 @@ async function buildWidget(v, stale) {
       snowWrap.setPadding(0, 0, 2, 0);
       const snowImg = snowWrap.addImage(snowSym.image);
       snowImg.imageSize = new Size(12.5, 12.5);
-      snowImg.tintColor = new Color("#7dd3fc");
+      snowImg.tintColor = dyn("#0284c7", "#7dd3fc");
     }
   }
 
@@ -2298,12 +2324,13 @@ async function buildWidget(v, stale) {
   statusRow.centerAlignContent();
 
   if (charging) {
+    const chgColor = dyn("#15803d", "#6bd1a1");
     const boltSym = SFSymbol.named("bolt.fill");
     if (boltSym) {
       boltSym.applyMediumWeight();
       const boltImg = statusRow.addImage(boltSym.image);
       boltImg.imageSize = new Size(10, 10);
-      boltImg.tintColor = new Color("#6bd1a1");
+      boltImg.tintColor = chgColor;
       statusRow.addSpacer(3);
     }
     const kw = v.charging && v.charging.rateKw ? v.charging.rateKw.toFixed(1) + " kW" : "Charging";
@@ -2314,7 +2341,7 @@ async function buildWidget(v, stale) {
     const prefix = [kw, mph].filter(Boolean).join(" · ");
     const chgLine = statusRow.addText(mins ? prefix + " · " : prefix);
     chgLine.font = Font.semiboldSystemFont(10.5);
-    chgLine.textColor = new Color("#6bd1a1");
+    chgLine.textColor = chgColor;
     chgLine.lineLimit = 1;
     chgLine.minimumScaleFactor = 0.72;
     if (mins && mins > 0) {
@@ -2322,7 +2349,7 @@ async function buildWidget(v, stale) {
       const etaDate = statusRow.addDate(new Date(Date.now() + mins * 60000));
       etaDate.applyTimerStyle();
       etaDate.font = Font.semiboldSystemFont(10.5);
-      etaDate.textColor = new Color("#6bd1a1");
+      etaDate.textColor = chgColor;
       etaDate.lineLimit = 1;
       etaDate.minimumScaleFactor = 0.72;
     }
@@ -2332,7 +2359,7 @@ async function buildWidget(v, stale) {
       lockSym.applyMediumWeight();
       const lockImg = statusRow.addImage(lockSym.image);
       lockImg.imageSize = new Size(10, 10);
-      lockImg.tintColor = locked ? new Color("#c2c9d4") : new Color("#f6c58a");
+      lockImg.tintColor = locked ? dyn("#687182", "#c2c9d4") : dyn("#c26d18", "#f6c58a");
       statusRow.addSpacer(4);
     }
     const inShort = formatTempShort(v.cabin && v.cabin.interiorTemp);
@@ -2344,7 +2371,7 @@ async function buildWidget(v, stale) {
     if (tempParts.length) statusParts.push(tempParts.join(" / "));
     const subLine = statusRow.addText(statusParts.join(" · "));
     subLine.font = Font.mediumSystemFont(10.5);
-    subLine.textColor = locked ? new Color("#cfd5df") : new Color("#f6c58a");
+    subLine.textColor = locked ? dyn("#565e6d", "#cfd5df") : dyn("#c26d18", "#f6c58a");
     subLine.lineLimit = 1;
     subLine.minimumScaleFactor = 0.72;
   }
@@ -2485,6 +2512,13 @@ Script.complete();
       state.prefs.autoWake = e.target.checked;
       savePrefs();
     });
+    if ($('pref-theme')) {
+      $('pref-theme').addEventListener('change', (e) => {
+        state.prefs.theme = e.target.value || 'system';
+        savePrefs();
+        applyTheme();
+      });
+    }
     if ($('pref-paint-color')) {
       $('pref-paint-color').addEventListener('change', (e) => {
         state.prefs.paintColor = e.target.value || 'auto';

@@ -3,9 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#0b0d10" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f4f4f1" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0b0d10" media="(prefers-color-scheme: dark)" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Gravity" />
     <meta
       name="description"
@@ -21,11 +23,15 @@
       href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./styles.css?v=20261226p" />
+    <link rel="stylesheet" href="./styles.css?v=20261226q" />
     <script>
       try {
         if (localStorage.getItem('lucid_gravity_session_v1')) {
           document.documentElement.classList.add('has-session');
+        }
+        var p = JSON.parse(localStorage.getItem('lucid_gravity_prefs_v1') || 'null');
+        if (p && (p.theme === 'light' || p.theme === 'dark')) {
+          document.documentElement.setAttribute('data-theme', p.theme);
         }
       } catch (e) {}
     </script>
@@ -1013,6 +1019,14 @@
                   <span>Automatically wake vehicle before remote commands</span>
                 </label>
                 <div class="field-group">
+                  <label for="pref-theme">Color Theme</label>
+                  <select id="pref-theme">
+                    <option value="system" selected>System (match Light / Dark mode)</option>
+                    <option value="light">Light</option>
+                    <option value="dark">Dark</option>
+                  </select>
+                </div>
+                <div class="field-group">
                   <label for="pref-paint-color">Vehicle Photo Color</label>
                   <select id="pref-paint-color">
                     <option value="auto" selected>Auto (match vehicle paint)</option>
@@ -1099,7 +1113,7 @@
 
     <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-    <script src="./config.js?v=20261226p"></script>
-    <script src="./app.js?v=20261226p"></script>
+    <script src="./config.js?v=20261226q"></script>
+    <script src="./app.js?v=20261226q"></script>
   </body>
 </html>
