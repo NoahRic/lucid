@@ -1458,7 +1458,14 @@
     btn.classList.add('is-refreshing');
     try {
       const activeVeh = currentVehicle();
-      if (opts && opts.wake && activeVeh && activeVeh.vehicleId) {
+      const needsWake = Boolean(
+        opts &&
+        opts.wake &&
+        activeVeh &&
+        activeVeh.vehicleId &&
+        isIdleSleepState(activeVeh.system && activeVeh.system.powerState)
+      );
+      if (needsWake) {
         try {
           const wData = await apiPost('/api/command', {
             idToken: state.session.idToken,
@@ -2300,13 +2307,28 @@ function waitMs(ms) {
   });
 }
 
+function isIdleSleepPower(powerState) {
+  const s = String(powerState || "").toUpperCase().trim();
+  if (!s || s.includes("SLEEP_CHARGE") || s.includes("LIVE_CHARGE")) return false;
+  return (
+    s === "SLEEP" ||
+    s === "POWER_STATE_SLEEP" ||
+    s === "1" ||
+    s === "12" ||
+    s === "POWER_STATE_12" ||
+    s === "13" ||
+    s === "POWER_STATE_13"
+  );
+}
+
 async function fetchLiveVehicle(cache, wakeCar) {
   if (!CONFIG.refreshToken) {
     throw new Error("Sign in at noahric.dev/lucid first, then copy the widget script from Specs & API.");
   }
   let sess = cache.session || {};
   const wakeId = CONFIG.vehicleId || (cache.vehicle && cache.vehicle.vehicleId);
-  if (wakeCar && wakeId) {
+  const asleep = isIdleSleepPower(cache.vehicle && cache.vehicle.system && cache.vehicle.system.powerState);
+  if (wakeCar && wakeId && asleep) {
     try {
       const wRes = await apiPost("/api/command", {
         idToken: sess.idToken || "",
