@@ -733,11 +733,20 @@
       v.cabin && v.cabin.interiorTemp && v.cabin.interiorTemp.c !== null && v.cabin.interiorTemp.c !== undefined
         ? v.cabin.interiorTemp.c
         : null;
-    let climateDir = 'holding';
-    if (inTempC !== null && inTempC < state.targetTempC - 0.5) climateDir = 'heating';
-    else if (inTempC !== null && inTempC > state.targetTempC + 0.5) climateDir = 'cooling';
+    let climateDir = 'on';
+    if (inTempC !== null) {
+      if (state.prefs.unit === 'mi') {
+        const inF = Math.round((inTempC * 9) / 5 + 32);
+        const targetF = Math.round((state.targetTempC * 9) / 5 + 32);
+        if (inF < targetF - 2) climateDir = 'heating';
+        else if (inF > targetF + 2) climateDir = 'cooling';
+      } else {
+        if (inTempC < state.targetTempC - 1.1) climateDir = 'heating';
+        else if (inTempC > state.targetTempC + 1.1) climateDir = 'cooling';
+      }
+    }
     const climateDirWord =
-      climateDir === 'heating' ? 'Heating' : climateDir === 'cooling' ? 'Cooling' : 'Holding';
+      climateDir === 'heating' ? 'Heating' : climateDir === 'cooling' ? 'Cooling' : 'On';
 
     $('hero-charge-badge').hidden = !chargingNow;
     $('hero-charge-badge').textContent = chargingNow
@@ -748,7 +757,10 @@
     heroClimBadge.hidden = !hvacActive;
     if (hvacActive) {
       const fromPart = inTemp !== '--' ? `${inTemp} \u2192 ` : '';
-      heroClimBadge.textContent = `${climateDirWord} ${fromPart}${targetTempLabel}`;
+      heroClimBadge.textContent =
+        climateDir === 'on'
+          ? `Climate On \u00B7 ${targetTempLabel}`
+          : `${climateDirWord} ${fromPart}${targetTempLabel}`;
       heroClimBadge.className = `status-chip ${
         climateDir === 'heating' ? 'chip-heat' : climateDir === 'cooling' ? 'chip-cool' : 'chip-accent'
       }`;
@@ -929,9 +941,11 @@
     if (hvacPowerStr.includes('KEEP') || hvacPowerStr === '6') climateMode = 'keep';
     else if (hvacActive) climateMode = 'precondition';
 
-    $('hvac-power-badge').textContent = hvacActive
-      ? `${climateDirWord} \u2192 ${targetTempLabel}`
-      : 'Off';
+    $('hvac-power-badge').textContent = !hvacActive
+      ? 'Off'
+      : climateDir === 'on'
+        ? `On \u00B7 ${targetTempLabel}`
+        : `${climateDirWord} \u2192 ${targetTempLabel}`;
     $('hvac-power-badge').className = `status-chip ${
       !hvacActive
         ? ''
@@ -2262,9 +2276,18 @@ function getClimateDirection(v) {
     v && v.cabin && v.cabin.interiorTemp && v.cabin.interiorTemp.c !== null && v.cabin.interiorTemp.c !== undefined
       ? v.cabin.interiorTemp.c
       : null;
-  if (inC !== null && inC < targetC - 0.5) return "heating";
-  if (inC !== null && inC > targetC + 0.5) return "cooling";
-  return "holding";
+  if (inC !== null) {
+    if (CONFIG.unit === "mi") {
+      const inF = Math.round((inC * 9) / 5 + 32);
+      const targetF = Math.round((targetC * 9) / 5 + 32);
+      if (inF < targetF - 2) return "heating";
+      if (inF > targetF + 2) return "cooling";
+    } else {
+      if (inC < targetC - 1.1) return "heating";
+      if (inC > targetC + 1.1) return "cooling";
+    }
+  }
+  return "on";
 }
 
 function waitMs(ms) {
@@ -2768,12 +2791,20 @@ async function buildWidget(v, stale, updatedAt) {
     }
     const inShort = formatTempShort(v.cabin && v.cabin.interiorTemp);
     const outShort = v.cabin && !v.cabin.exteriorTempGlitch ? formatTempShort(v.cabin.exteriorTemp) : null;
-    const word = isHeat ? "Heating" : isCool ? "Cooling" : "Climate";
-    const prog = inShort ? inShort + "→" + targetShort : targetShort;
     const parts = [];
     if (!locked) parts.push("Unlocked");
-    parts.push(word + " " + prog);
-    if (outShort) parts.push(outShort + " out");
+    if (isHeat || isCool) {
+      const word = isHeat ? "Heating" : "Cooling";
+      const prog = inShort ? inShort + "→" + targetShort : targetShort;
+      parts.push(word + " " + prog);
+      if (outShort) parts.push(outShort + " out");
+    } else {
+      parts.push("Climate On");
+      const tempParts = [];
+      if (inShort) tempParts.push(inShort + " in");
+      if (outShort) tempParts.push(outShort + " out");
+      if (tempParts.length) parts.push(tempParts.join(" / "));
+    }
     const climLine = statusRow.addText(parts.join(" · "));
     climLine.font = Font.semiboldSystemFont(10.5);
     climLine.textColor = climColor;
