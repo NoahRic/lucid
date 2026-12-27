@@ -273,19 +273,26 @@ function normalizeVehicle(raw) {
   const chg = pick(st, 'chargingState', 'charging') || {};
   const gps = pick(st, 'gps') || {};
   const gpsLoc = pick(gps, 'location') || {};
-  const hvac = pick(st, 'hvacState', 'hvac') || {};
+  const hvac = pick(st, 'hvacStatus', 'hvacState', 'hvac') || {};
   const seatClimate = pick(hvac, 'seats', 'seatClimateState', 'seat_climate_state') || {};
   const sw = pick(st, 'softwareUpdate', 'software_update') || {};
   const alarm = pick(st, 'alarmState', 'alarm') || {};
   const sentry = pick(st, 'sentryState', 'sentry_state') || {};
   const sentryActive = pick(sentry, 'sentryActiveState', 'sentry_active_state') || {};
-  const tcu = pick(st, 'tcuState', 'tcu') || {};
-  const tcuNet = pick(st, 'tcuInternetState', 'tcu_internet') || {};
-  const mobileReq = pick(st, 'mobileAppReqState', 'mobile_app_request') || {};
+  const tcuRaw = pick(st, 'tcuState', 'tcu');
+  const tcu = tcuRaw && typeof tcuRaw === 'object' ? tcuRaw : {};
+  const tcuNet = pick(st, 'tcuInternetStatus', 'tcuInternetState', 'tcu_internet') || {};
+  const mobileReq = pick(st, 'mobileAppReqStatus', 'mobileAppReqState', 'mobile_app_request') || {};
   const windows = pick(body, 'windowPosition', 'window_position') || {};
 
   function validRange(n, min, max) {
     return n !== null && n >= min && n <= max ? n : null;
+  }
+
+  function clampPct(n, min = 0, max = 100) {
+    // Lucid's protobuf float32 values often carry ~1e-6 overshoot (e.g. 100.00000149 for 100%)
+    if (n === null || n < min - 0.5 || n > max + 0.5) return null;
+    return Math.min(max, Math.max(min, n));
   }
 
   // Filter CAN-bus BMS sleep/wake sentinel values (0xFF = 255%, 0xFFFF = 655.35 / 65.535 kWh, etc.)
@@ -294,11 +301,11 @@ function normalizeVehicle(raw) {
   const rawKwhr = toNum(pick(bat, 'kwHr', 'kwhr', 'kw_hr'));
 
   const bmsSentinel =
-    (rawChargePercent !== null && (rawChargePercent < 0 || rawChargePercent > 100)) ||
+    (rawChargePercent !== null && (rawChargePercent < -0.5 || rawChargePercent > 100.5)) ||
     (rawKwhr !== null && (rawKwhr < 0 || rawKwhr > 220)) ||
     (rawCapacityKwhr !== null && (Math.abs(rawCapacityKwhr - 65.535) <= 0.05 || rawCapacityKwhr > 220));
 
-  const chargePercent = bmsSentinel ? null : validRange(rawChargePercent, 0, 100);
+  const chargePercent = bmsSentinel ? null : clampPct(rawChargePercent, 0, 100);
 
   const capacityKwhr =
     !bmsSentinel &&
@@ -447,11 +454,11 @@ function normalizeVehicle(raw) {
       chargePercent: chargePercent !== null ? Math.floor(chargePercent * 100) / 100 : null,
       kwhr: kwhr !== null ? Number(kwhr.toFixed(2)) : null,
       capacityKwhr: capacityKwhr !== null ? Number(capacityKwhr.toFixed(2)) : null,
-      healthLevel: bmsSentinel ? null : validRange(toNum(pick(bat, 'batteryHealthLevel', 'battery_health_level')), 0, 100),
+      healthLevel: bmsSentinel ? null : clampPct(toNum(pick(bat, 'batteryHealthLevel', 'battery_health_level')), 0, 100),
       healthWarning: cleanEnum(pick(bat, 'batteryHealth', 'battery_health')),
       lowChargeWarning: cleanEnum(pick(bat, 'lowChargeLevel', 'low_charge_level')),
       criticalChargeWarning: cleanEnum(pick(bat, 'criticalChargeLevel', 'critical_charge_level')),
-      unavailableChargePercent: bmsSentinel ? null : validRange(toNum(pick(bat, 'unavailableChargePercent', 'unavailable_charge_percent')), 0, 100),
+      unavailableChargePercent: bmsSentinel ? null : clampPct(toNum(pick(bat, 'unavailableChargePercent', 'unavailable_charge_percent')), 0, 100),
       preconditioningStatus: cleanEnum(pick(bat, 'batteryPreconStatus', 'preconditioning_status', 'preconditioningStatus')),
       preconditioningTimeRemaining: preconTimeRemaining,
       cellType: cleanEnum(pick(bat, 'batteryCellType', 'battery_cell_type')),
@@ -473,14 +480,17 @@ function normalizeVehicle(raw) {
       sessionMi: validRange(toNum(pick(chg, 'chargeSessionMi', 'charge_session_mi')), 0, 1000),
       sessionKwh: validRange(toNum(pick(chg, 'chargeSessionKwh', 'charge_session_kwh')), 0, 250),
       minutesRemaining: sessionMinutesRemaining,
-      limitPercent:
-        validRange(toNum(pick(chg, 'chargeLimitPercent', 'charge_limit_percent', 'chargeLimitPct')), 50, 100) ??
-        validRange(toNum(pick(chg, 'mobileChargingTargetSoeRequest', 'mobile_charging_target_soe_request')), 50, 100),
+      limitPercent: (() => {
+        const raw =
+          clampPct(toNum(pick(chg, 'chargeLimitPercent', 'charge_limit_percent', 'chargeLimitPct')), 50, 100) ??
+          clampPct(toNum(pick(chg, 'mobileChargingTargetSoeRequest', 'mobile_charging_target_soe_request')), 50, 100);
+        return raw !== null ? Math.round(raw) : null;
+      })(),
       cableLock: cleanEnum(pick(chg, 'cableLock', 'cable_lock')),
       rateKw: validRange(toNum(pick(chg, 'chargeRateKwhPrecise', 'charge_rate_kwh_precise')), 0, 500),
       rateMph: validRange(toNum(pick(chg, 'chargeRateMphPrecise', 'charge_rate_mph_precise')), 0, 2500),
       portPowerKw: validRange(toNum(pick(chg, 'portPower', 'port_power')), 0, 500),
-      scheduledState: cleanEnum(pick(chg, 'scheduledCharge', 'scheduled_charge', 'chargeScheduledStatus')),
+      scheduledState: cleanEnum(pick(chg, 'scheduledChargeStatus', 'scheduledCharge', 'scheduled_charge', 'chargeScheduledStatus')),
       activeAcCurrentLimit: validRange(toNum(pick(chg, 'activeSessionAcCurrentLimit', 'active_session_ac_current_limit')), 1, 100),
       energyAcCurrentLimit: validRange(toNum(pick(chg, 'energyAcCurrentLimit', 'energy_ac_current_limit')), 1, 100),
       requestedAcCurrentLimit: validRange(toNum(pick(mobileReq, 'acCurrentLimitReq', 'ac_current_limit_req')), 1, 100),
@@ -493,11 +503,18 @@ function normalizeVehicle(raw) {
       exteriorTempGlitch,
     },
     hvac: {
-      power: cleanEnum(pick(hvac, 'power')),
+      power: cleanEnum(pick(hvac, 'powerMode', 'power', 'hvacPower')),
       defrost: cleanEnum(pick(hvac, 'defrost')),
       preconditionStatus: cleanEnum(pick(hvac, 'preconditionStatus', 'precondition_status')),
       keepClimateStatus: cleanEnum(pick(hvac, 'keepClimateStatus', 'keep_climate_status')),
       maxAcStatus: cleanEnum(pick(hvac, 'maxAcStatus', 'max_ac_status')),
+      setTemp: normalizeTempC(
+        validRange(
+          toNum(pick(hvac, 'frontLeftSetTemperature', 'front_left_set_temperature', 'setTemperature', 'targetTemperature')),
+          10,
+          35
+        )
+      ),
       steeringHeater: cleanEnum(pick(hvac, 'frontLeftHeatedSteeringWheelStatus', 'steering_heater', 'steeringHeater')),
       steeringHeaterLevel: cleanEnum(pick(hvac, 'steeringWheelHeaterLevel', 'steering_wheel_heater_level')),
       creatureComfort: cleanEnum(pick(hvac, 'creatureComfortMode', 'creature_comfort_mode')),
@@ -571,7 +588,7 @@ function normalizeVehicle(raw) {
       longitude: toNum(pick(gpsLoc, 'longitude')),
       elevationM: toNum(pick(gps, 'elevation')),
       heading: toNum(pick(gps, 'headingPrecise', 'heading_precise')),
-      positionTime: toNum(pick(gps, 'positionTime', 'position_time')),
+      positionTime: toNum(pick(gps, 'positionTime', 'positiontime', 'position_time')),
     },
     sentry: {
       enablement: cleanEnum(pick(sentry, 'enablementState', 'enablement_state')),
@@ -589,7 +606,7 @@ function normalizeVehicle(raw) {
       versionAvailable: pick(sw, 'versionAvailable', 'version_available') || '',
       installDurationMinutes: toNum(pick(sw, 'installDurationMinutes', 'install_duration_minutes')),
       percentComplete: toNum(pick(sw, 'percentComplete', 'percent_complete')),
-      state: cleanEnum(pick(sw, 'state')),
+      state: cleanEnum(pick(sw, 'updateState', 'state')),
       availability: cleanEnum(pick(sw, 'updateAvailable', 'update_available')),
       downloadStatus: cleanEnum(pick(sw, 'downloadStatus', 'download_status')),
       scheduledStartTimeSec: toNum(pick(sw, 'scheduledStartTimeSec', 'scheduled_start_time_sec')),
@@ -598,10 +615,10 @@ function normalizeVehicle(raw) {
       powerState: powerStateRaw,
       gearPosition: cleanEnum(pick(st, 'gearPosition', 'gear_position')),
       driveMode: cleanEnum(pick(st, 'driveMode', 'drive_mode')),
-      alarmStatus: cleanEnum(pick(alarm, 'status')),
-      alarmMode: cleanEnum(pick(alarm, 'mode')),
-      cloudConnection: cleanEnum(pick(st, 'cloudConnection', 'cloud_connection')),
-      keylessDriving: cleanEnum(pick(st, 'keylessDriving', 'keyless_driving')),
+      alarmStatus: cleanEnum(pick(alarm, 'alarmStatus', 'status')),
+      alarmMode: cleanEnum(pick(alarm, 'alarmMode', 'mode')),
+      cloudConnection: cleanEnum(pick(st, 'cloudConnectionState', 'cloudConnection', 'cloud_connection')),
+      keylessDriving: cleanEnum(pick(st, 'keylessDrivingState', 'keylessDriving', 'keyless_driving')),
       lowPowerMode: cleanEnum(pick(st, 'lowPowerModeStatus', 'low_power_mode_status')),
       lteStatus: cleanEnum(pick(tcuNet, 'lteStatus', 'lte_status')),
       lteType: cleanEnum(pick(tcuNet, 'lteType', 'lte_type')),
@@ -870,6 +887,26 @@ const RIDE_HEIGHT_MAP = {
   highest: 6,
 };
 
+const DEFAULT_CLIMATE_TEMP_C = ((72 - 32) * 5) / 9; // 72°F -> 22.2222...°C
+
+function isSleepingPowerState(power) {
+  const s = String(power ?? '').toUpperCase().trim();
+  if (!s || s === '0' || s === 'UNKNOWN' || s === 'POWER_STATE_UNKNOWN') return true;
+  if (s.includes('SLEEP_CHARGE') || s.includes('LIVE_CHARGE')) return false;
+  return (
+    s === 'SLEEP' ||
+    s === 'POWER_STATE_SLEEP' ||
+    s === '1' ||
+    s === 'SLEEP_UPDATE' ||
+    s === 'POWER_STATE_SLEEP_UPDATE' ||
+    s === '8' ||
+    s === '12' ||
+    s === 'POWER_STATE_12' ||
+    s === '13' ||
+    s === 'POWER_STATE_13'
+  );
+}
+
 async function executeCommand({ idToken, refreshToken, expiryTimeSec, region = 'us', vehicleId, command, params = {}, autoWake = false }) {
   if (!vehicleId) {
     const err = new Error('Missing vehicleId');
@@ -879,10 +916,23 @@ async function executeCommand({ idToken, refreshToken, expiryTimeSec, region = '
 
   return runWithGrpcAuth({ idToken, refreshToken, expiryTimeSec, region }, async (clients, md) => {
     if (autoWake && command !== 'wakeup') {
+      let shouldWake = true;
       try {
-        await grpcCall(clients.vehicle, 'WakeupVehicle', { vehicle_id: vehicleId }, md);
+        // GetVehicleState is fast, unthrottled, and does not wake the car
+        const vs = await grpcCall(clients.vehicle, 'GetVehicleState', { vehicle_id: vehicleId }, md);
+        if (vs && vs.state && vs.state.power !== undefined && vs.state.power !== null) {
+          shouldWake = isSleepingPowerState(vs.state.power);
+        }
       } catch {
-        // Proceed with command even if wake returns non-fatal error
+        // If state check fails, fall back to waking so the command still succeeds
+        shouldWake = true;
+      }
+      if (shouldWake) {
+        try {
+          await grpcCall(clients.vehicle, 'WakeupVehicle', { vehicle_id: vehicleId }, md);
+        } catch {
+          // Proceed with command even if wake returns non-fatal error
+        }
       }
     }
 
@@ -928,7 +978,7 @@ async function executeCommand({ idToken, refreshToken, expiryTimeSec, region = '
       case 'honk':
         return grpcCall(clients.vehicle, 'HonkHorn', { vehicle_id: vehicleId }, md);
       case 'climate_on': {
-        const tempC = Math.min(30, Math.max(15, Number(params.tempC ?? 21)));
+        const tempC = Math.min(30, Math.max(15, Number(params.tempC ?? DEFAULT_CLIMATE_TEMP_C)));
         return grpcCall(clients.vehicle, 'SetCabinTemperature', {
           vehicle_id: vehicleId,
           temperature: tempC,
@@ -936,7 +986,7 @@ async function executeCommand({ idToken, refreshToken, expiryTimeSec, region = '
         }, md);
       }
       case 'climate_keep': {
-        const tempC = Math.min(30, Math.max(15, Number(params.tempC ?? 21)));
+        const tempC = Math.min(30, Math.max(15, Number(params.tempC ?? DEFAULT_CLIMATE_TEMP_C)));
         return grpcCall(clients.vehicle, 'SetCabinTemperature', {
           vehicle_id: vehicleId,
           temperature: tempC,
@@ -946,7 +996,7 @@ async function executeCommand({ idToken, refreshToken, expiryTimeSec, region = '
       case 'climate_off':
         return grpcCall(clients.vehicle, 'SetCabinTemperature', {
           vehicle_id: vehicleId,
-          temperature: 21,
+          temperature: 0.0,
           state: 2, // HVAC_OFF
         }, md);
       case 'defrost_on':

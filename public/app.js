@@ -10,6 +10,8 @@
     trustedClosures: 'lucid_gravity_trusted_closures_v1',
   };
 
+  const DEFAULT_TEMP_C = ((72 - 32) * 5) / 9; // 72°F -> 22.2222...°C
+
   const state = {
     demo: false,
     region: 'us',
@@ -20,7 +22,7 @@
     extras: null,
     rawRedacted: null,
     vinRevealed: false,
-    targetTempC: 22.2, // 72 F
+    targetTempC: DEFAULT_TEMP_C, // 72 F (unrounded °C)
     targetTempEditedAt: 0,
     tempCommitTimer: null,
     autoRefreshTimer: null,
@@ -485,6 +487,9 @@
       s === 'SLEEP' ||
       s === 'POWER_STATE_SLEEP' ||
       s === '1' ||
+      s === 'SLEEP_UPDATE' ||
+      s === 'POWER_STATE_SLEEP_UPDATE' ||
+      s === '8' ||
       s === '12' ||
       s === 'POWER_STATE_12' ||
       s === '13' ||
@@ -1537,6 +1542,14 @@
 
     if (buttonEl) buttonEl.classList.add('is-busy');
     try {
+      const pwr = v.system && v.system.powerState;
+      const updatedMs = Number(v.system && v.system.lastUpdatedMs) || 0;
+      const isStale = !updatedMs || Date.now() - updatedMs > 180000;
+      const shouldAutoWake = Boolean(
+        state.prefs.autoWake &&
+        command !== 'wakeup' &&
+        (!pwr || isIdleSleepState(pwr) || isStale)
+      );
       const data = await apiPost('/api/command', {
         idToken: state.session.idToken,
         refreshToken: state.session.refreshToken,
@@ -1545,7 +1558,7 @@
         vehicleId: v.vehicleId,
         command,
         params,
-        autoWake: state.prefs.autoWake,
+        autoWake: shouldAutoWake,
       });
       if (data.session) {
         state.session = data.session;
@@ -1996,7 +2009,7 @@
     $('temp-down-btn').addEventListener('click', () => {
       if (state.prefs.unit === 'mi') {
         const nextF = Math.max(59, Math.round((state.targetTempC * 9) / 5 + 32) - 1);
-        state.targetTempC = Number((((nextF - 32) * 5) / 9).toFixed(1));
+        state.targetTempC = ((nextF - 32) * 5) / 9;
       } else {
         state.targetTempC = Math.max(15, Number((state.targetTempC - 0.5).toFixed(1)));
       }
@@ -2005,7 +2018,7 @@
     $('temp-up-btn').addEventListener('click', () => {
       if (state.prefs.unit === 'mi') {
         const nextF = Math.min(86, Math.round((state.targetTempC * 9) / 5 + 32) + 1);
-        state.targetTempC = Number((((nextF - 32) * 5) / 9).toFixed(1));
+        state.targetTempC = ((nextF - 32) * 5) / 9;
       } else {
         state.targetTempC = Math.min(30, Number((state.targetTempC + 0.5).toFixed(1)));
       }
@@ -2127,7 +2140,7 @@
       const vehicleId = (v && v.vehicleId && !state.demo) ? v.vehicleId : '';
       const region = state.region || 'us';
       const unit = state.prefs.unit || 'mi';
-      const defaultTempC = state.targetTempC || 22.2;
+      const defaultTempC = state.targetTempC || DEFAULT_TEMP_C;
       const paintFile = resolvePaintAsset(v, 'cutout');
       const heroImageUrl = `https://noahric.dev/lucid/assets/${paintFile}`;
 
@@ -2266,7 +2279,7 @@ function resolveTargetTempC(v) {
   ) {
     return v.hvac.setTemp.c;
   }
-  return Number(CONFIG.climateTempC || 22.2);
+  return Number(CONFIG.climateTempC || ((72 - 32) * 5) / 9);
 }
 
 function formatTargetTempShort(v) {
@@ -2314,6 +2327,9 @@ function isIdleSleepPower(powerState) {
     s === "SLEEP" ||
     s === "POWER_STATE_SLEEP" ||
     s === "1" ||
+    s === "SLEEP_UPDATE" ||
+    s === "POWER_STATE_SLEEP_UPDATE" ||
+    s === "8" ||
     s === "12" ||
     s === "POWER_STATE_12" ||
     s === "13" ||
@@ -2445,6 +2461,14 @@ async function runAction(actionName) {
   }
 
   const sess = current.session || {};
+  const pwr = v.system && v.system.powerState;
+  const updatedMs = Number((v.system && v.system.lastUpdatedMs) || current.updatedAt) || 0;
+  const isStale = !updatedMs || Date.now() - updatedMs > 180000;
+  const shouldAutoWake = Boolean(
+    CONFIG.autoWake &&
+    command !== "wakeup" &&
+    (!pwr || isIdleSleepPower(pwr) || isStale)
+  );
   const res = await apiPost("/api/command", {
     idToken: sess.idToken || "",
     refreshToken: sess.refreshToken || CONFIG.refreshToken,
@@ -2453,7 +2477,7 @@ async function runAction(actionName) {
     vehicleId: v.vehicleId,
     command,
     params,
-    autoWake: CONFIG.autoWake,
+    autoWake: shouldAutoWake,
   });
 
   if (res && res.session) {
