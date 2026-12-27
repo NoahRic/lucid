@@ -21,6 +21,8 @@
     rawRedacted: null,
     vinRevealed: false,
     targetTempC: 22.2, // 72 F
+    targetTempEditedAt: 0,
+    tempCommitTimer: null,
     autoRefreshTimer: null,
     autoRefreshMode: null, // null | 'climate' | 'normal'
     prefs: {
@@ -713,6 +715,16 @@
     $('hero-lock-badge').textContent = locked ? 'Locked' : 'Unlocked';
     $('hero-lock-badge').className = `status-chip ${locked ? '' : 'chip-warn'}`;
 
+    if (
+      hvacActive &&
+      v.hvac.setTemp &&
+      v.hvac.setTemp.c !== null &&
+      v.hvac.setTemp.c !== undefined &&
+      Date.now() - state.targetTempEditedAt > 10000
+    ) {
+      state.targetTempC = v.hvac.setTemp.c;
+    }
+
     const targetTempLabel =
       state.prefs.unit === 'mi'
         ? `${Math.round((state.targetTempC * 9) / 5 + 32)}\u00B0F`
@@ -899,12 +911,12 @@
     const swPrecon = $('switch-battery-precon');
     if (swPrecon) {
       swPrecon.checked = preconActive;
-      swPrecon.disabled = preconUnavail && !preconActive && !state.demo;
+      swPrecon.disabled = false;
     }
     $('bat-precon-detail').textContent = preconActive
       ? `Active${v.battery.preconditioningTimeRemaining ? ` · ${v.battery.preconditioningTimeRemaining} min left` : ' — heating pack'}`
       : preconUnavail
-        ? 'Unavailable right now (vehicle asleep or pack optimal)'
+        ? 'Off — will wake vehicle to warm pack'
         : 'Off — warm pack before DC fast charging';
     $('bat-chemistry').textContent = [formatLabel(v.battery.cellType), formatLabel(v.battery.packType)]
       .filter((x) => x !== '--' && x !== 'Unknown')
@@ -1518,8 +1530,11 @@
         state.session = data.session;
         persistSessionIfAllowed();
       }
+      applyDemoMutation(v, command, params);
+      renderAll();
       showToast(label, 'success');
-      setTimeout(() => refreshVehicles(true), 2200);
+      setTimeout(() => refreshVehicles(true), 3000);
+      setTimeout(() => refreshVehicles(true), 8000);
     } catch (err) {
       renderAll();
       showToast(err.message || 'Command failed', 'error');
@@ -1934,6 +1949,29 @@
     $('export-snapshots-btn').addEventListener('click', exportSnapshotsCsv);
 
     // Climate stepper & HIG mode segmented control
+    const commitTargetTempIfActive = () => {
+      state.targetTempEditedAt = Date.now();
+      renderAll();
+      const v = currentVehicle();
+      if (!v || !v.hvac || !isActiveHvac(v.hvac.power)) return;
+      if (state.tempCommitTimer) clearTimeout(state.tempCommitTimer);
+      state.tempCommitTimer = setTimeout(() => {
+        state.tempCommitTimer = null;
+        const cur = currentVehicle();
+        if (!cur || !cur.hvac || !isActiveHvac(cur.hvac.power)) return;
+        const pwr = String(cur.hvac.power || '').toUpperCase();
+        const isKeep = pwr.includes('KEEP') || pwr === '6';
+        const disp =
+          state.prefs.unit === 'mi'
+            ? `${Math.round((state.targetTempC * 9) / 5 + 32)}\u00B0F`
+            : `${state.targetTempC.toFixed(1)}\u00B0C`;
+        sendCommand(
+          isKeep ? 'climate_keep' : 'climate_on',
+          { tempC: state.targetTempC },
+          `Target temperature set to ${disp}`
+        );
+      }, 650);
+    };
     $('temp-down-btn').addEventListener('click', () => {
       if (state.prefs.unit === 'mi') {
         const nextF = Math.max(59, Math.round((state.targetTempC * 9) / 5 + 32) - 1);
@@ -1941,7 +1979,7 @@
       } else {
         state.targetTempC = Math.max(15, Number((state.targetTempC - 0.5).toFixed(1)));
       }
-      renderTargetTemp();
+      commitTargetTempIfActive();
     });
     $('temp-up-btn').addEventListener('click', () => {
       if (state.prefs.unit === 'mi') {
@@ -1950,7 +1988,7 @@
       } else {
         state.targetTempC = Math.min(30, Number((state.targetTempC + 0.5).toFixed(1)));
       }
-      renderTargetTemp();
+      commitTargetTempIfActive();
     });
     document.querySelectorAll('[data-climate-mode]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -2196,8 +2234,22 @@ function isColdBattery(v) {
   return hasColdUnavail || (extC !== null && extC <= coldC);
 }
 
-function formatTargetTempShort() {
-  const c = Number(CONFIG.climateTempC || 22.2);
+function resolveTargetTempC(v) {
+  if (
+    v &&
+    v.hvac &&
+    v.hvac.setTemp &&
+    v.hvac.setTemp.c !== null &&
+    v.hvac.setTemp.c !== undefined &&
+    isClimateActive(v)
+  ) {
+    return v.hvac.setTemp.c;
+  }
+  return Number(CONFIG.climateTempC || 22.2);
+}
+
+function formatTargetTempShort(v) {
+  const c = resolveTargetTempC(v);
   if (CONFIG.unit === "mi") {
     return Math.round((c * 9) / 5 + 32) + "\u00B0";
   }
@@ -2205,7 +2257,7 @@ function formatTargetTempShort() {
 }
 
 function getClimateDirection(v) {
-  const targetC = Number(CONFIG.climateTempC || 22.2);
+  const targetC = resolveTargetTempC(v);
   const inC =
     v && v.cabin && v.cabin.interiorTemp && v.cabin.interiorTemp.c !== null && v.cabin.interiorTemp.c !== undefined
       ? v.cabin.interiorTemp.c
@@ -2552,7 +2604,7 @@ async function buildWidget(v, stale, updatedAt) {
   const locked = isLocked(v);
   const climateOn = isClimateActive(v);
   const climateDir = getClimateDirection(v);
-  const targetShort = formatTargetTempShort();
+  const targetShort = formatTargetTempShort(v);
   const keylessOn = isKeylessActive(v);
 
   // Request 1-minute refresh cadence while cabin climate is running (10 min otherwise)
