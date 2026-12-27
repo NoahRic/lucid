@@ -27,10 +27,15 @@
     tempCommitTimer: null,
     autoRefreshTimer: null,
     autoRefreshMode: null, // null | 'climate' | 'normal'
+    lastOpenRefreshAt: 0,
+    lastOpenWakeAt: 0,
+    openRefreshInFlight: false,
+    wakeSettleTimers: [],
     prefs: {
       unit: 'mi', // 'mi' | 'km'
       autoRefresh: false,
       autoWake: true,
+      wakeOnOpen: true,
       customApiUrl: '',
       paintColor: 'auto',
       appearance: 'auto',
@@ -1778,6 +1783,7 @@
     $('main-view').hidden = false;
     $('pref-auto-refresh').checked = state.prefs.autoRefresh;
     $('pref-auto-wake').checked = state.prefs.autoWake;
+    if ($('pref-wake-on-open')) $('pref-wake-on-open').checked = state.prefs.wakeOnOpen !== false;
     if ($('pref-theme')) $('pref-theme').value = state.prefs.theme || 'system';
     if ($('pref-paint-color')) $('pref-paint-color').value = state.prefs.paintColor || 'auto';
     if ($('pref-appearance')) $('pref-appearance').value = state.prefs.appearance || 'auto';
@@ -1786,7 +1792,96 @@
     syncAutoRefresh();
   }
 
+  function clearWakeSettleTimers() {
+    if (Array.isArray(state.wakeSettleTimers) && state.wakeSettleTimers.length) {
+      state.wakeSettleTimers.forEach((id) => clearTimeout(id));
+      state.wakeSettleTimers = [];
+    }
+  }
+
+  function scheduleWakeSettle(vehicleId, prevUpdatedMs) {
+    clearWakeSettleTimers();
+    const delaysMs = [5000, 12000, 22000];
+    let settled = false;
+
+    for (const delay of delaysMs) {
+      const tid = setTimeout(async () => {
+        if (settled || state.demo || !state.session || document.visibilityState !== 'visible') {
+          clearWakeSettleTimers();
+          return;
+        }
+        await refreshVehicles(true);
+        const v = currentVehicle();
+        if (!v || (vehicleId && v.vehicleId !== vehicleId)) {
+          settled = true;
+          clearWakeSettleTimers();
+          return;
+        }
+        const nowAwake = !isIdleSleepState(v.system && v.system.powerState);
+        const nowUpdatedMs = Number(v.system && v.system.lastUpdatedMs) || 0;
+        const freshTelemetry = prevUpdatedMs > 0 ? nowUpdatedMs > prevUpdatedMs : nowAwake;
+        if (nowAwake || freshTelemetry) {
+          settled = true;
+          clearWakeSettleTimers();
+          showToast('Gravity awake — telemetry updated', 'success');
+        }
+      }, delay);
+      state.wakeSettleTimers.push(tid);
+    }
+  }
+
+  async function maybeWakeIfAsleepAfterRefresh() {
+    if (state.demo || !state.session || state.prefs.wakeOnOpen === false) return;
+    if (document.visibilityState !== 'visible') return;
+    const v = currentVehicle();
+    if (!v || !v.vehicleId) return;
+    if (!isIdleSleepState(v.system && v.system.powerState)) return;
+
+    // 2-minute cooldown so quick app switching never spams wakes
+    if (Date.now() - state.lastOpenWakeAt < 120000) return;
+    state.lastOpenWakeAt = Date.now();
+
+    const prevUpdatedMs = Number(v.system && v.system.lastUpdatedMs) || 0;
+    showToast('Waking Gravity for fresh telemetry…', 'info');
+    try {
+      const wData = await apiPost('/api/command', {
+        idToken: state.session.idToken,
+        refreshToken: state.session.refreshToken,
+        expiryTimeSec: state.session.expiryTimeSec,
+        region: state.region,
+        vehicleId: v.vehicleId,
+        command: 'wakeup',
+        params: {},
+        autoWake: false,
+      });
+      if (wData && wData.session) {
+        state.session = wData.session;
+        persistSessionIfAllowed();
+      }
+      scheduleWakeSettle(v.vehicleId, prevUpdatedMs);
+    } catch {
+      // Non-fatal; cached state is already displayed
+    }
+  }
+
+  async function handleAppResume() {
+    if (state.demo || !state.session || state.openRefreshInFlight) return;
+    if (document.visibilityState !== 'visible') return;
+    // Debounce rapid visibilitychange/pageshow bursts or quick app switches (<15s)
+    if (Date.now() - state.lastOpenRefreshAt < 15000) return;
+
+    state.openRefreshInFlight = true;
+    state.lastOpenRefreshAt = Date.now();
+    try {
+      await refreshVehicles(true);
+      await maybeWakeIfAsleepAfterRefresh();
+    } finally {
+      state.openRefreshInFlight = false;
+    }
+  }
+
   function signOut() {
+    clearWakeSettleTimers();
     clearSavedSession();
     document.documentElement.classList.remove('has-session');
     state.demo = false;
@@ -3033,6 +3128,13 @@ Script.complete();
       state.prefs.autoWake = e.target.checked;
       savePrefs();
     });
+    if ($('pref-wake-on-open')) {
+      $('pref-wake-on-open').addEventListener('change', (e) => {
+        state.prefs.wakeOnOpen = e.target.checked;
+        savePrefs();
+        if (!e.target.checked) clearWakeSettleTimers();
+      });
+    }
     if ($('pref-theme')) {
       $('pref-theme').addEventListener('change', (e) => {
         state.prefs.theme = e.target.value || 'system';
@@ -3062,6 +3164,20 @@ Script.complete();
     $('logout-btn').addEventListener('click', () => {
       signOut();
       showToast('Signed out', 'info');
+    });
+
+    // PWA / tab resume: refresh immediately and wake once if asleep
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        clearWakeSettleTimers();
+      } else if (document.visibilityState === 'visible') {
+        handleAppResume();
+      }
+    });
+    window.addEventListener('pageshow', (e) => {
+      if (e && e.persisted) {
+        handleAppResume();
+      }
     });
   }
 
@@ -3098,6 +3214,8 @@ Script.complete();
 
     const btn = $('refresh-btn');
     if (btn) btn.classList.add('is-refreshing');
+    state.openRefreshInFlight = true;
+    state.lastOpenRefreshAt = Date.now();
 
     try {
       const data = await apiPost('/api/refresh', {
@@ -3118,6 +3236,7 @@ Script.complete();
         if (sawSentinel) {
           showToast('BMS waking up — kept last valid battery reading', 'info');
         }
+        await maybeWakeIfAsleepAfterRefresh();
       }
     } catch (err) {
       if (err && err.status === 401) {
@@ -3129,6 +3248,7 @@ Script.complete();
         signOut();
       }
     } finally {
+      state.openRefreshInFlight = false;
       if (btn) btn.classList.remove('is-refreshing');
     }
   }
