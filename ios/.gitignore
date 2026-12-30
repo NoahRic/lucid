@@ -1,0 +1,8 @@
+.DS_Store
+*.xcuserstate
+xcuserdata/
+DerivedData/
+Packages/LucidProto/.build/
+Packages/LucidProto/.swiftpm/
+Local.xcconfig
+*.local.xcconfig

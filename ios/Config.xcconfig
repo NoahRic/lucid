@@ -1,0 +1,7 @@
+// Default build configuration (safe for public GitHub).
+// Create a gitignored Local.xcconfig alongside this file to provide your local
+// DEVELOPMENT_TEAM and optional default hub URLs.
+DEVELOPMENT_TEAM =
+HOME_APNS_DEFAULT_URL =
+TRENDS_HUB_DEFAULT_URL =
+#include? "Local.xcconfig"

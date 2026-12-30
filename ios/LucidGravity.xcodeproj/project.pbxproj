@@ -1,0 +1,692 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		D16FB7B931E81AB32F3EDF8D /* SocProgressBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51F75AB5CB48D2E6E8D73600 /* SocProgressBar.swift */; };
+		F61E98C83AF6D71F6646830F /* LucidAppIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45A6E3895531546C1C9EC776 /* LucidAppIntents.swift */; };
+		9DE500BDAC9461C32BB6FF24 /* GravityActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81EBC672A49941962AE62F25 /* GravityActivityAttributes.swift */; };
+		6685BEF50FAE32A4194A7458 /* LucidModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23C285EE34B1B86D14D5DCA4 /* LucidModels.swift */; };
+		704C3D2BD45CE2A7EA36EE52 /* VehicleTelemetryRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDA13929F38A40940B707FBA /* VehicleTelemetryRules.swift */; };
+		B421B695D0B97B1AB35EC2F2 /* LucidTelemetryNormalizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FE0247EA9A8DFB5E49E56BB /* LucidTelemetryNormalizer.swift */; };
+		A20A09A1DE12D6690F01392F /* LucidVehicleClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82274607C7002BC03DC803BB /* LucidVehicleClient.swift */; };
+		0FC1030A80AD059E68C86C61 /* LucidDiagnosticsLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94D30F1D52C950E023335924 /* LucidDiagnosticsLog.swift */; };
+		E528B863859A69DA78C1A11E /* SharedStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA2E7662D23128D1771FF2B1 /* SharedStore.swift */; };
+		B2D8F0D3340111AE85CDDDB3 /* LucidTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 893575A03B4DFE67D8969F81 /* LucidTheme.swift */; };
+		27FCF42775454CAEAC5D95DE /* AppViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12DC8A7222CFD5C122E5E877 /* AppViewModel.swift */; };
+		3FC276A05286CF00701C52A0 /* BackgroundRefreshManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6161CCF4AE08E7006741D4EE /* BackgroundRefreshManager.swift */; };
+		0E3A304245AA0E3E970C9908 /* LucidGravityApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95287ACF5843541AC7186651 /* LucidGravityApp.swift */; };
+		B35D9410E795D99F84696141 /* AuthView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A69F60AE3213932F25002C91 /* AuthView.swift */; };
+		F32A7F1A9421219443E026E0 /* ChargingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 969AD42171B2BFFF37CD2977 /* ChargingView.swift */; };
+		B35B33F91DC991DDCA2F769A /* ClimateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9095AD933D4B96AAF8C5254D /* ClimateView.swift */; };
+		CB6AFF10CE53F395469D3B56 /* ControlsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED1C9EC03ED40ED26849D44B /* ControlsView.swift */; };
+		81EE8ACAB826F50A84E95767 /* DiagnosticsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C21911A9FD6AC52E5FC02B4 /* DiagnosticsView.swift */; };
+		51CEA592C6B7C410B352BEC8 /* MainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 470A6864F2593D398F29C6BE /* MainTabView.swift */; };
+		BF0287FB8A7B6EE50DDB18F5 /* OverviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F868008CE75100923873DF9F /* OverviewView.swift */; };
+		91B529C55B5FE5B5BD6DFDD1 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 452C7CF50CAE7778143BC850 /* SettingsView.swift */; };
+		A17D9E31F4C280B19E42C101 /* TrendsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A17D9E31F4C280B19E42C102 /* TrendsView.swift */; };
+		71F0DFB4DCC0C38F46D724AE /* SharedAssets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B82990991C88B68531B41F18 /* SharedAssets.xcassets */; };
+		9CB22204A1774F57B3F2A66F /* LucidGravityWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 786054D06669186F0CCEDA8A /* LucidGravityWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		E139A7513BF37769BA9C06E0 /* LucidProto in Frameworks */ = {isa = PBXBuildFile; productRef = 2E1397144F26B16BB1C61404 /* LucidProto */; };
+		54E0D0CEA06B6E579CCD52BC /* SocProgressBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51F75AB5CB48D2E6E8D73600 /* SocProgressBar.swift */; };
+		8F71959F7ABD58B207021C96 /* LucidAppIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45A6E3895531546C1C9EC776 /* LucidAppIntents.swift */; };
+		1D2C62213C1798E23422AC08 /* GravityActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81EBC672A49941962AE62F25 /* GravityActivityAttributes.swift */; };
+		BBADA7DB3B9EEED74BB595A3 /* LucidModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23C285EE34B1B86D14D5DCA4 /* LucidModels.swift */; };
+		C74D7917174973296154161B /* VehicleTelemetryRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDA13929F38A40940B707FBA /* VehicleTelemetryRules.swift */; };
+		0A1C5B00BB907DCCDE95B66C /* LucidTelemetryNormalizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FE0247EA9A8DFB5E49E56BB /* LucidTelemetryNormalizer.swift */; };
+		908CD96BCBCCA94EF2AC5A03 /* LucidVehicleClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82274607C7002BC03DC803BB /* LucidVehicleClient.swift */; };
+		48B9603468AA6A3F2B0B882A /* LucidDiagnosticsLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94D30F1D52C950E023335924 /* LucidDiagnosticsLog.swift */; };
+		9D9AB69DD88273798514C9FB /* SharedStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA2E7662D23128D1771FF2B1 /* SharedStore.swift */; };
+		6DF058B3BE3BED527E5F62C4 /* LucidTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 893575A03B4DFE67D8969F81 /* LucidTheme.swift */; };
+		509B9D899B1E07EA1E824A0D /* GravityControlWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6889D27E56DCF18504988714 /* GravityControlWidgets.swift */; };
+		D84027EEB4311D35BFA4296B /* GravityHomeWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4476D18A15D84FBAB8BAF8D6 /* GravityHomeWidget.swift */; };
+		C54F03299AD1934335B72D45 /* GravityLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E18BB0D001D2F2FB8DA9A99 /* GravityLiveActivity.swift */; };
+		3D32AA1F4E4A8AA566B05641 /* LucidGravityWidgetBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F3C7F273789427EB2090947 /* LucidGravityWidgetBundle.swift */; };
+		98C4C73A3FDBAB858A6FD0CA /* SharedAssets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B82990991C88B68531B41F18 /* SharedAssets.xcassets */; };
+		1DE4FA9254A5769EC80A8AEF /* LucidProto in Frameworks */ = {isa = PBXBuildFile; productRef = E59ED9F486AF3C006A86D29C /* LucidProto */; };
+		337D2C514BD53FCB82997E24 /* VehicleTelemetryRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EB2689699BC7DBD899594B0 /* VehicleTelemetryRulesTests.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		B254ED009E71CEDE18F233BB /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 16EEAF57BAFC2A41CAB7C99A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 08505FA8978AF28DC15EE23D;
+			remoteInfo = LucidGravityWidgets;
+		};
+		AADFD81CC6E178A728093D9B /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 16EEAF57BAFC2A41CAB7C99A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 4463214C206F029C3B6CF93B;
+			remoteInfo = LucidGravity;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		F3DCE6F63BB01D16D0589EE7 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				9CB22204A1774F57B3F2A66F /* LucidGravityWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		51F75AB5CB48D2E6E8D73600 /* SocProgressBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SocProgressBar.swift"; path = "Sources/Shared/Components/SocProgressBar.swift"; sourceTree = SOURCE_ROOT; };
+		45A6E3895531546C1C9EC776 /* LucidAppIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LucidAppIntents.swift"; path = "Sources/Shared/Intents/LucidAppIntents.swift"; sourceTree = SOURCE_ROOT; };
+		81EBC672A49941962AE62F25 /* GravityActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "GravityActivityAttributes.swift"; path = "Sources/Shared/LiveActivities/GravityActivityAttributes.swift"; sourceTree = SOURCE_ROOT; };
+		23C285EE34B1B86D14D5DCA4 /* LucidModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LucidModels.swift"; path = "Sources/Shared/Models/LucidModels.swift"; sourceTree = SOURCE_ROOT; };
+		CDA13929F38A40940B707FBA /* VehicleTelemetryRules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "VehicleTelemetryRules.swift"; path = "Sources/Shared/Models/VehicleTelemetryRules.swift"; sourceTree = SOURCE_ROOT; };
+		1FE0247EA9A8DFB5E49E56BB /* LucidTelemetryNormalizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LucidTelemetryNormalizer.swift"; path = "Sources/Shared/Networking/LucidTelemetryNormalizer.swift"; sourceTree = SOURCE_ROOT; };
+		82274607C7002BC03DC803BB /* LucidVehicleClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LucidVehicleClient.swift"; path = "Sources/Shared/Networking/LucidVehicleClient.swift"; sourceTree = SOURCE_ROOT; };
+		94D30F1D52C950E023335924 /* LucidDiagnosticsLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LucidDiagnosticsLog.swift"; path = "Sources/Shared/Storage/LucidDiagnosticsLog.swift"; sourceTree = SOURCE_ROOT; };
+		DA2E7662D23128D1771FF2B1 /* SharedStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SharedStore.swift"; path = "Sources/Shared/Storage/SharedStore.swift"; sourceTree = SOURCE_ROOT; };
+		893575A03B4DFE67D8969F81 /* LucidTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LucidTheme.swift"; path = "Sources/Shared/Theme/LucidTheme.swift"; sourceTree = SOURCE_ROOT; };
+		12DC8A7222CFD5C122E5E877 /* AppViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AppViewModel.swift"; path = "Sources/App/AppViewModel.swift"; sourceTree = SOURCE_ROOT; };
+		6161CCF4AE08E7006741D4EE /* BackgroundRefreshManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "BackgroundRefreshManager.swift"; path = "Sources/App/BackgroundRefreshManager.swift"; sourceTree = SOURCE_ROOT; };
+		95287ACF5843541AC7186651 /* LucidGravityApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LucidGravityApp.swift"; path = "Sources/App/LucidGravityApp.swift"; sourceTree = SOURCE_ROOT; };
+		A69F60AE3213932F25002C91 /* AuthView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AuthView.swift"; path = "Sources/App/Views/AuthView.swift"; sourceTree = SOURCE_ROOT; };
+		969AD42171B2BFFF37CD2977 /* ChargingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ChargingView.swift"; path = "Sources/App/Views/ChargingView.swift"; sourceTree = SOURCE_ROOT; };
+		9095AD933D4B96AAF8C5254D /* ClimateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ClimateView.swift"; path = "Sources/App/Views/ClimateView.swift"; sourceTree = SOURCE_ROOT; };
+		ED1C9EC03ED40ED26849D44B /* ControlsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ControlsView.swift"; path = "Sources/App/Views/ControlsView.swift"; sourceTree = SOURCE_ROOT; };
+		2C21911A9FD6AC52E5FC02B4 /* DiagnosticsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "DiagnosticsView.swift"; path = "Sources/App/Views/DiagnosticsView.swift"; sourceTree = SOURCE_ROOT; };
+		470A6864F2593D398F29C6BE /* MainTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MainTabView.swift"; path = "Sources/App/Views/MainTabView.swift"; sourceTree = SOURCE_ROOT; };
+		F868008CE75100923873DF9F /* OverviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "OverviewView.swift"; path = "Sources/App/Views/OverviewView.swift"; sourceTree = SOURCE_ROOT; };
+		452C7CF50CAE7778143BC850 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SettingsView.swift"; path = "Sources/App/Views/SettingsView.swift"; sourceTree = SOURCE_ROOT; };
+		A17D9E31F4C280B19E42C102 /* TrendsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "TrendsView.swift"; path = "Sources/App/Views/TrendsView.swift"; sourceTree = SOURCE_ROOT; };
+		6889D27E56DCF18504988714 /* GravityControlWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "GravityControlWidgets.swift"; path = "Sources/Widgets/GravityControlWidgets.swift"; sourceTree = SOURCE_ROOT; };
+		4476D18A15D84FBAB8BAF8D6 /* GravityHomeWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "GravityHomeWidget.swift"; path = "Sources/Widgets/GravityHomeWidget.swift"; sourceTree = SOURCE_ROOT; };
+		8E18BB0D001D2F2FB8DA9A99 /* GravityLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "GravityLiveActivity.swift"; path = "Sources/Widgets/GravityLiveActivity.swift"; sourceTree = SOURCE_ROOT; };
+		5F3C7F273789427EB2090947 /* LucidGravityWidgetBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LucidGravityWidgetBundle.swift"; path = "Sources/Widgets/LucidGravityWidgetBundle.swift"; sourceTree = SOURCE_ROOT; };
+		8EB2689699BC7DBD899594B0 /* VehicleTelemetryRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "VehicleTelemetryRulesTests.swift"; path = "Tests/VehicleTelemetryRulesTests.swift"; sourceTree = SOURCE_ROOT; };
+		20D5E86D10204C861413A3AB /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "Info.plist"; path = "Sources/App/Info.plist"; sourceTree = SOURCE_ROOT; };
+		235A8980E5F098D75A2706F0 /* LucidGravity.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = "LucidGravity.entitlements"; path = "Sources/App/LucidGravity.entitlements"; sourceTree = SOURCE_ROOT; };
+		6CB4352B0D54F95769AC35E6 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "Info.plist"; path = "Sources/Widgets/Info.plist"; sourceTree = SOURCE_ROOT; };
+		A973F3F9D75EABDD1137AC2C /* LucidGravityWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = "LucidGravityWidgets.entitlements"; path = "Sources/Widgets/LucidGravityWidgets.entitlements"; sourceTree = SOURCE_ROOT; };
+		B82990991C88B68531B41F18 /* SharedAssets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = "SharedAssets.xcassets"; path = "Assets/SharedAssets.xcassets"; sourceTree = SOURCE_ROOT; };
+		C0F16A000000000000000001 /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = SOURCE_ROOT; };
+		A802F398D810872E35B7CFFD /* LucidGravity.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LucidGravity.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		786054D06669186F0CCEDA8A /* LucidGravityWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = LucidGravityWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		4E4DC5E43E05C63F256D4E31 /* LucidGravityTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LucidGravityTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		0E11BAECE2F0F99D25855549 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E139A7513BF37769BA9C06E0 /* LucidProto in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		829FFF72BA948AA9BE89668A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1DE4FA9254A5769EC80A8AEF /* LucidProto in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A003897F46D862EA69DD8B18 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		851AAB9C48BB21B0C2C1AD12 = {
+			isa = PBXGroup;
+			children = (
+				C0F16A000000000000000001 /* Config.xcconfig */,
+				BDFFF3E1C0E94361ADF6FBE3,
+				C05AB1AABF2228E7E08C0AD8,
+				FF619319D9658EB9B8541687,
+				C769FEA752C22F7B25D62158,
+			);
+			sourceTree = "<group>";
+		};
+		743F4D94189CFDAE21186635 = {
+			isa = PBXGroup;
+			children = (
+				51F75AB5CB48D2E6E8D73600,
+			);
+			name = "Components";
+			sourceTree = "<group>";
+		};
+		8F4D400E046BE9B8A8BD5940 = {
+			isa = PBXGroup;
+			children = (
+				743F4D94189CFDAE21186635,
+				B6F7CA44B0C0D665DCAA9CA2,
+				25E6B97A5521075F40657746,
+				CB964B57C415E45FE0EA12A3,
+				ECDB045467DF648927D36DA4,
+				975152DFC3E2F2B6BEE01888,
+				C98EC27332563BC1851A92E4,
+			);
+			name = "Shared";
+			sourceTree = "<group>";
+		};
+		BDFFF3E1C0E94361ADF6FBE3 = {
+			isa = PBXGroup;
+			children = (
+				8F4D400E046BE9B8A8BD5940,
+				71112FDC7D25BA6435DC8629,
+				877F61DB628FA273984F65D8,
+			);
+			name = "Sources";
+			sourceTree = "<group>";
+		};
+		B6F7CA44B0C0D665DCAA9CA2 = {
+			isa = PBXGroup;
+			children = (
+				45A6E3895531546C1C9EC776,
+			);
+			name = "Intents";
+			sourceTree = "<group>";
+		};
+		25E6B97A5521075F40657746 = {
+			isa = PBXGroup;
+			children = (
+				81EBC672A49941962AE62F25,
+			);
+			name = "LiveActivities";
+			sourceTree = "<group>";
+		};
+		CB964B57C415E45FE0EA12A3 = {
+			isa = PBXGroup;
+			children = (
+				23C285EE34B1B86D14D5DCA4,
+				CDA13929F38A40940B707FBA,
+			);
+			name = "Models";
+			sourceTree = "<group>";
+		};
+		ECDB045467DF648927D36DA4 = {
+			isa = PBXGroup;
+			children = (
+				1FE0247EA9A8DFB5E49E56BB,
+				82274607C7002BC03DC803BB,
+			);
+			name = "Networking";
+			sourceTree = "<group>";
+		};
+		975152DFC3E2F2B6BEE01888 = {
+			isa = PBXGroup;
+			children = (
+				94D30F1D52C950E023335924,
+				DA2E7662D23128D1771FF2B1,
+			);
+			name = "Storage";
+			sourceTree = "<group>";
+		};
+		C98EC27332563BC1851A92E4 = {
+			isa = PBXGroup;
+			children = (
+				893575A03B4DFE67D8969F81,
+			);
+			name = "Theme";
+			sourceTree = "<group>";
+		};
+		71112FDC7D25BA6435DC8629 = {
+			isa = PBXGroup;
+			children = (
+				12DC8A7222CFD5C122E5E877,
+				6161CCF4AE08E7006741D4EE,
+				95287ACF5843541AC7186651,
+				2428BF3934AD7407DA740E7B,
+				20D5E86D10204C861413A3AB,
+				235A8980E5F098D75A2706F0,
+			);
+			name = "App";
+			sourceTree = "<group>";
+		};
+		2428BF3934AD7407DA740E7B = {
+			isa = PBXGroup;
+			children = (
+				A69F60AE3213932F25002C91,
+				969AD42171B2BFFF37CD2977,
+				9095AD933D4B96AAF8C5254D,
+				ED1C9EC03ED40ED26849D44B,
+				2C21911A9FD6AC52E5FC02B4,
+				470A6864F2593D398F29C6BE,
+				F868008CE75100923873DF9F,
+				452C7CF50CAE7778143BC850,
+				A17D9E31F4C280B19E42C102,
+			);
+			name = "Views";
+			sourceTree = "<group>";
+		};
+		877F61DB628FA273984F65D8 = {
+			isa = PBXGroup;
+			children = (
+				6889D27E56DCF18504988714,
+				4476D18A15D84FBAB8BAF8D6,
+				8E18BB0D001D2F2FB8DA9A99,
+				5F3C7F273789427EB2090947,
+				6CB4352B0D54F95769AC35E6,
+				A973F3F9D75EABDD1137AC2C,
+			);
+			name = "Widgets";
+			sourceTree = "<group>";
+		};
+		C05AB1AABF2228E7E08C0AD8 = {
+			isa = PBXGroup;
+			children = (
+				8EB2689699BC7DBD899594B0,
+			);
+			name = "Tests";
+			sourceTree = "<group>";
+		};
+		FF619319D9658EB9B8541687 = {
+			isa = PBXGroup;
+			children = (
+				B82990991C88B68531B41F18,
+			);
+			name = "Assets";
+			sourceTree = "<group>";
+		};
+		C769FEA752C22F7B25D62158 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A802F398D810872E35B7CFFD /* LucidGravity.app */,
+				786054D06669186F0CCEDA8A /* LucidGravityWidgets.appex */,
+				4E4DC5E43E05C63F256D4E31 /* LucidGravityTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		4463214C206F029C3B6CF93B /* LucidGravity */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 81F49444CB2F6C145A55E68B /* Build configuration list for PBXNativeTarget "LucidGravity" */;
+			buildPhases = (
+				19DEBD7C556826355AD3BAB0 /* Sources */,
+				0E11BAECE2F0F99D25855549 /* Frameworks */,
+				A1C095E80DD6ECE2EEB4778A /* Resources */,
+				F3DCE6F63BB01D16D0589EE7 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				DA8E2FEC83496D12A40EC2E0 /* PBXTargetDependency */,
+			);
+			name = LucidGravity;
+			packageProductDependencies = (
+				2E1397144F26B16BB1C61404 /* LucidProto */,
+			);
+			productName = LucidGravity;
+			productReference = A802F398D810872E35B7CFFD /* LucidGravity.app */;
+			productType = "com.apple.product-type.application";
+		};
+		08505FA8978AF28DC15EE23D /* LucidGravityWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 99CC6C157C94DD1B4C1A8CAF /* Build configuration list for PBXNativeTarget "LucidGravityWidgets" */;
+			buildPhases = (
+				ED8F4D439D24315DAF7DC364 /* Sources */,
+				829FFF72BA948AA9BE89668A /* Frameworks */,
+				DF49897287DF04F90294A10D /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = LucidGravityWidgets;
+			packageProductDependencies = (
+				E59ED9F486AF3C006A86D29C /* LucidProto */,
+			);
+			productName = LucidGravityWidgets;
+			productReference = 786054D06669186F0CCEDA8A /* LucidGravityWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		314105643B48F76A8939CF2A /* LucidGravityTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7F2FE68143401B099A9F2E99 /* Build configuration list for PBXNativeTarget "LucidGravityTests" */;
+			buildPhases = (
+				782885C19E577A5716F50E84 /* Sources */,
+				A003897F46D862EA69DD8B18 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				94BDDD52C33C86296C0A0E2B /* PBXTargetDependency */,
+			);
+			name = LucidGravityTests;
+			productName = LucidGravityTests;
+			productReference = 4E4DC5E43E05C63F256D4E31 /* LucidGravityTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		16EEAF57BAFC2A41CAB7C99A /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2600;
+				LastUpgradeCheck = 2600;
+				TargetAttributes = {
+					314105643B48F76A8939CF2A = {
+						TestTargetID = 4463214C206F029C3B6CF93B;
+					};
+				};
+			};
+			buildConfigurationList = 85F4F624983B0D41CA77EC42 /* Build configuration list for PBXProject "LucidGravity" */;
+			compatibilityVersion = "Xcode 15.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 851AAB9C48BB21B0C2C1AD12;
+			packageReferences = (
+				05F11B1A8229F5235FD3680E /* XCLocalSwiftPackageReference "Packages/LucidProto" */,
+			);
+			productRefGroup = C769FEA752C22F7B25D62158 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				4463214C206F029C3B6CF93B /* LucidGravity */,
+				08505FA8978AF28DC15EE23D /* LucidGravityWidgets */,
+				314105643B48F76A8939CF2A /* LucidGravityTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		A1C095E80DD6ECE2EEB4778A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				71F0DFB4DCC0C38F46D724AE /* SharedAssets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DF49897287DF04F90294A10D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				98C4C73A3FDBAB858A6FD0CA /* SharedAssets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		19DEBD7C556826355AD3BAB0 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D16FB7B931E81AB32F3EDF8D /* SocProgressBar.swift in Sources */,
+				F61E98C83AF6D71F6646830F /* LucidAppIntents.swift in Sources */,
+				9DE500BDAC9461C32BB6FF24 /* GravityActivityAttributes.swift in Sources */,
+				6685BEF50FAE32A4194A7458 /* LucidModels.swift in Sources */,
+				704C3D2BD45CE2A7EA36EE52 /* VehicleTelemetryRules.swift in Sources */,
+				B421B695D0B97B1AB35EC2F2 /* LucidTelemetryNormalizer.swift in Sources */,
+				A20A09A1DE12D6690F01392F /* LucidVehicleClient.swift in Sources */,
+				0FC1030A80AD059E68C86C61 /* LucidDiagnosticsLog.swift in Sources */,
+				E528B863859A69DA78C1A11E /* SharedStore.swift in Sources */,
+				B2D8F0D3340111AE85CDDDB3 /* LucidTheme.swift in Sources */,
+				27FCF42775454CAEAC5D95DE /* AppViewModel.swift in Sources */,
+				3FC276A05286CF00701C52A0 /* BackgroundRefreshManager.swift in Sources */,
+				0E3A304245AA0E3E970C9908 /* LucidGravityApp.swift in Sources */,
+				B35D9410E795D99F84696141 /* AuthView.swift in Sources */,
+				F32A7F1A9421219443E026E0 /* ChargingView.swift in Sources */,
+				B35B33F91DC991DDCA2F769A /* ClimateView.swift in Sources */,
+				CB6AFF10CE53F395469D3B56 /* ControlsView.swift in Sources */,
+				81EE8ACAB826F50A84E95767 /* DiagnosticsView.swift in Sources */,
+				51CEA592C6B7C410B352BEC8 /* MainTabView.swift in Sources */,
+				BF0287FB8A7B6EE50DDB18F5 /* OverviewView.swift in Sources */,
+				91B529C55B5FE5B5BD6DFDD1 /* SettingsView.swift in Sources */,
+				A17D9E31F4C280B19E42C101 /* TrendsView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		ED8F4D439D24315DAF7DC364 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				54E0D0CEA06B6E579CCD52BC /* SocProgressBar.swift in Sources */,
+				8F71959F7ABD58B207021C96 /* LucidAppIntents.swift in Sources */,
+				1D2C62213C1798E23422AC08 /* GravityActivityAttributes.swift in Sources */,
+				BBADA7DB3B9EEED74BB595A3 /* LucidModels.swift in Sources */,
+				C74D7917174973296154161B /* VehicleTelemetryRules.swift in Sources */,
+				0A1C5B00BB907DCCDE95B66C /* LucidTelemetryNormalizer.swift in Sources */,
+				908CD96BCBCCA94EF2AC5A03 /* LucidVehicleClient.swift in Sources */,
+				48B9603468AA6A3F2B0B882A /* LucidDiagnosticsLog.swift in Sources */,
+				9D9AB69DD88273798514C9FB /* SharedStore.swift in Sources */,
+				6DF058B3BE3BED527E5F62C4 /* LucidTheme.swift in Sources */,
+				509B9D899B1E07EA1E824A0D /* GravityControlWidgets.swift in Sources */,
+				D84027EEB4311D35BFA4296B /* GravityHomeWidget.swift in Sources */,
+				C54F03299AD1934335B72D45 /* GravityLiveActivity.swift in Sources */,
+				3D32AA1F4E4A8AA566B05641 /* LucidGravityWidgetBundle.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		782885C19E577A5716F50E84 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				337D2C514BD53FCB82997E24 /* VehicleTelemetryRulesTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		DA8E2FEC83496D12A40EC2E0 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 08505FA8978AF28DC15EE23D /* LucidGravityWidgets */;
+			targetProxy = B254ED009E71CEDE18F233BB /* PBXContainerItemProxy */;
+		};
+		94BDDD52C33C86296C0A0E2B /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 4463214C206F029C3B6CF93B /* LucidGravity */;
+			targetProxy = AADFD81CC6E178A728093D9B /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		F64BD0253F8E84C28779DEA8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = C0F16A000000000000000001 /* Config.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 1.0.0;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+			};
+			name = Debug;
+		};
+		CA96A018E4A4736A7CB9AABE /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = C0F16A000000000000000001 /* Config.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 1.0.0;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+		A7D5D50E2CCDA79B7F9F20D9 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = "Sources/App/LucidGravity.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				INFOPLIST_FILE = "Sources/App/Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = "dev.noahric.lucidgravity";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		63677A37EFA635F211C06BFF /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = "Sources/App/LucidGravity.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				INFOPLIST_FILE = "Sources/App/Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = "dev.noahric.lucidgravity";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+		DC1FECB77C611E38DB11C739 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = "Sources/Widgets/LucidGravityWidgets.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				INFOPLIST_FILE = "Sources/Widgets/Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = "dev.noahric.lucidgravity.widgets";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		EC8C847EBD158DEBFF69C46A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = "Sources/Widgets/LucidGravityWidgets.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				INFOPLIST_FILE = "Sources/Widgets/Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = "dev.noahric.lucidgravity.widgets";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+		BD31FF6638D4E40DF0D4DB6D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "dev.noahric.lucidgravity.tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LucidGravity.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/LucidGravity";
+			};
+			name = Debug;
+		};
+		19139DDDA09B90D8DA8E3C53 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "dev.noahric.lucidgravity.tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LucidGravity.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/LucidGravity";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		85F4F624983B0D41CA77EC42 /* Build configuration list for PBXProject "LucidGravity" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F64BD0253F8E84C28779DEA8 /* Debug */,
+				CA96A018E4A4736A7CB9AABE /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		81F49444CB2F6C145A55E68B /* Build configuration list for PBXNativeTarget "LucidGravity" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A7D5D50E2CCDA79B7F9F20D9 /* Debug */,
+				63677A37EFA635F211C06BFF /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		99CC6C157C94DD1B4C1A8CAF /* Build configuration list for PBXNativeTarget "LucidGravityWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				DC1FECB77C611E38DB11C739 /* Debug */,
+				EC8C847EBD158DEBFF69C46A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		7F2FE68143401B099A9F2E99 /* Build configuration list for PBXNativeTarget "LucidGravityTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BD31FF6638D4E40DF0D4DB6D /* Debug */,
+				19139DDDA09B90D8DA8E3C53 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		05F11B1A8229F5235FD3680E /* XCLocalSwiftPackageReference "Packages/LucidProto" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/LucidProto;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		2E1397144F26B16BB1C61404 /* LucidProto */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 05F11B1A8229F5235FD3680E /* XCLocalSwiftPackageReference "Packages/LucidProto" */;
+			productName = LucidProto;
+		};
+		E59ED9F486AF3C006A86D29C /* LucidProto */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 05F11B1A8229F5235FD3680E /* XCLocalSwiftPackageReference "Packages/LucidProto" */;
+			productName = LucidProto;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 16EEAF57BAFC2A41CAB7C99A /* Project object */;
+}

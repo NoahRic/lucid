@@ -507,16 +507,20 @@ function normalizeVehicle(raw) {
       defrost: cleanEnum(pick(hvac, 'defrost')),
       preconditionStatus: cleanEnum(pick(hvac, 'preconditionStatus', 'precondition_status')),
       keepClimateStatus: cleanEnum(pick(hvac, 'keepClimateStatus', 'keep_climate_status')),
+      keepClimateCondition: cleanEnum(pick(hvac, 'keepClimateCondition', 'keep_climate_condition')),
       maxAcStatus: cleanEnum(pick(hvac, 'maxAcStatus', 'max_ac_status')),
+      syncSet: cleanEnum(pick(hvac, 'syncSet', 'sync_set')),
+      hvacLimited: cleanEnum(pick(hvac, 'hvacLimited', 'hvac_limited')),
+      rearWindowHeating: cleanEnum(pick(hvac, 'rearWindowHeatingStatus', 'rear_window_heating_status')),
       setTemp: normalizeTempC(
         validRange(
-          toNum(pick(hvac, 'frontLeftSetTemperature', 'front_left_set_temperature', 'setTemperature', 'targetTemperature')),
+          toNum(pick(hvac, 'frontLeftSetTemp', 'frontLeftSetTemperature', 'front_left_set_temperature', 'setTemperature', 'targetTemperature')),
           10,
           35
         )
       ),
-      steeringHeater: cleanEnum(pick(hvac, 'frontLeftHeatedSteeringWheelStatus', 'steering_heater', 'steeringHeater')),
-      steeringHeaterLevel: cleanEnum(pick(hvac, 'steeringWheelHeaterLevel', 'steering_wheel_heater_level')),
+      steeringHeater: cleanEnum(pick(hvac, 'steeringHeaterStatus', 'frontLeftHeatedSteeringWheelStatus', 'steering_heater', 'steeringHeater')),
+      steeringHeaterLevel: cleanEnum(pick(hvac, 'steeringHeaterLevelStatus', 'steeringWheelHeaterLevel', 'steering_wheel_heater_level', 'steeringHeaterLevel', 'steering_heater_level')),
       creatureComfort: cleanEnum(pick(hvac, 'creatureComfortMode', 'creature_comfort_mode')),
       seats: {
         driverHeatBack: cleanEnum(pick(seatClimate, 'driverHeatBackrestZone1', 'driver_heat_backrest_zone1')),

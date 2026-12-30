@@ -178,6 +178,7 @@
           <button type="button" class="nav-item active" data-tab="overview">Overview</button>
           <button type="button" class="nav-item" data-tab="charge">Battery &amp; Charge</button>
           <button type="button" class="nav-item" data-tab="climate">Climate</button>
+          <button type="button" class="nav-item" data-tab="trends">Trends</button>
           <button type="button" class="nav-item" data-tab="control">Control &amp; Nav</button>
           <button type="button" class="nav-item" data-tab="inspect">Specs &amp; API</button>
         </nav>
@@ -1055,6 +1056,132 @@
               </div>
             </section>
           </section>
+
+          <!-- TAB 6: TRENDS & ENERGY HISTORY -->
+          <section id="tab-trends" class="tab-panel" aria-label="Energy trends and history">
+            <section class="surface-card">
+              <div class="section-head trends-toolbar">
+                <div>
+                  <h2 class="section-title">Trends &amp; Energy History</h2>
+                  <p class="section-note" id="trends-meta-note">Passive telemetry from your private iMac watcher</p>
+                </div>
+                <div class="trends-controls">
+                  <div class="seg-group trends-range-group" role="group" aria-label="Time range">
+                    <button type="button" class="seg-btn" data-trends-range="24h">24H</button>
+                    <button type="button" class="seg-btn active" data-trends-range="7d">7D</button>
+                    <button type="button" class="seg-btn" data-trends-range="30d">30D</button>
+                    <button type="button" class="seg-btn" data-trends-range="all">All</button>
+                  </div>
+                  <button type="button" id="trends-refresh-btn" class="btn btn-subtle btn-sm">Refresh</button>
+                </div>
+              </div>
+
+              <div id="trends-status-banner" class="trends-banner" hidden></div>
+
+              <div class="trends-kpi-grid" id="trends-kpi-grid">
+                <div class="trends-kpi-card">
+                  <span class="trends-kpi-label">Efficiency</span>
+                  <strong class="trends-kpi-value" id="trends-kpi-eff">--</strong>
+                  <span class="trends-kpi-sub" id="trends-kpi-eff-sub">--</span>
+                </div>
+                <div class="trends-kpi-card">
+                  <span class="trends-kpi-label">Distance</span>
+                  <strong class="trends-kpi-value" id="trends-kpi-dist">--</strong>
+                  <span class="trends-kpi-sub" id="trends-kpi-dist-sub">--</span>
+                </div>
+                <div class="trends-kpi-card">
+                  <span class="trends-kpi-label">Energy Added</span>
+                  <strong class="trends-kpi-value trends-val-sage" id="trends-kpi-chg">--</strong>
+                  <span class="trends-kpi-sub" id="trends-kpi-chg-sub">--</span>
+                </div>
+                <div class="trends-kpi-card">
+                  <span class="trends-kpi-label">Idle Drain</span>
+                  <strong class="trends-kpi-value trends-val-cool" id="trends-kpi-idle">--</strong>
+                  <span class="trends-kpi-sub" id="trends-kpi-idle-sub">--</span>
+                </div>
+              </div>
+            </section>
+
+            <section class="surface-card">
+              <div class="section-head">
+                <div>
+                  <h3 class="section-title">Battery &amp; Activity Timeline</h3>
+                  <span class="section-note" id="trends-soc-hover">SoC % color-coded by Charging, Driving, Climate &amp; Idle</span>
+                </div>
+                <div class="trends-legend">
+                  <span><i class="dot dot-charging"></i>Charging</span>
+                  <span><i class="dot dot-driving"></i>Driving</span>
+                  <span><i class="dot dot-climate"></i>Climate</span>
+                  <span><i class="dot dot-idle"></i>Idle</span>
+                </div>
+              </div>
+              <div id="trends-soc-chart" class="trends-chart-host"></div>
+            </section>
+
+            <section class="surface-card">
+              <div class="section-head">
+                <div>
+                  <h3 class="section-title">Battery % vs. Efficiency</h3>
+                  <span class="section-note">Driving efficiency (mi/kWh) plotted against Battery SoC %</span>
+                </div>
+                <span class="section-note" id="trends-eff-avg-note">--</span>
+              </div>
+              <div id="trends-eff-soc-chart" class="trends-chart-host"></div>
+            </section>
+
+            <div class="two-col-grid">
+              <section class="surface-card">
+                <div class="section-head">
+                  <h3 class="section-title">Energy Usage Breakdown</h3>
+                  <span class="section-note" id="trends-energy-total">--</span>
+                </div>
+                <div id="trends-energy-bars" class="trends-bars"></div>
+              </section>
+
+              <section class="surface-card">
+                <div class="section-head">
+                  <div>
+                    <h3 class="section-title">Cabin &amp; Exterior Temp</h3>
+                    <span class="section-note">Preconditioning ramps vs. ambient</span>
+                  </div>
+                  <div class="trends-legend">
+                    <span><i class="dot dot-climate"></i>Cabin</span>
+                    <span><i class="dot dot-cool"></i>Exterior</span>
+                  </div>
+                </div>
+                <div id="trends-temp-chart" class="trends-chart-host"></div>
+              </section>
+            </div>
+
+            <div class="two-col-grid">
+              <section class="surface-card">
+                <div class="section-head">
+                  <h3 class="section-title">Recent Drives</h3>
+                  <span class="section-note">Distance &amp; efficiency</span>
+                </div>
+                <div id="trends-drives-list" class="trends-session-list"></div>
+              </section>
+
+              <section class="surface-card">
+                <div class="section-head">
+                  <h3 class="section-title">Charging &amp; Preconditioning</h3>
+                  <span class="section-note">Sessions &amp; thermal runs</span>
+                </div>
+                <div id="trends-sessions-list" class="trends-session-list"></div>
+              </section>
+            </div>
+
+            <section class="surface-card">
+              <div class="section-head">
+                <h3 class="section-title">Trends Hub Endpoint</h3>
+                <span class="section-note">Tailscale-private iMac watcher</span>
+              </div>
+              <div class="inline-input-row">
+                <input id="trends-hub-url-input" type="url" placeholder="https://your-hub.ts.net:8795" />
+                <button type="button" id="trends-hub-save-btn" class="btn btn-subtle btn-sm">Save</button>
+              </div>
+            </section>
+          </section>
         </main>
 
         <!-- Mobile Bottom Tab Bar -->
@@ -1085,6 +1212,15 @@
             </span>
             <span>Climate</span>
           </button>
+          <button type="button" class="mobile-nav-btn" data-tab="trends">
+            <span class="m-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="3 17 9 11 13 15 21 7" />
+                <polyline points="15 7 21 7 21 13" />
+              </svg>
+            </span>
+            <span>Trends</span>
+          </button>
           <button type="button" class="mobile-nav-btn" data-tab="control">
             <span class="m-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
@@ -1112,7 +1248,8 @@
 
     <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-    <script src="./config.js?v=20261227b"></script>
-    <script src="./app.js?v=20261227b"></script>
+    <script src="./config.js?v=20261229a"></script>
+    <script src="./app.js?v=20261229a"></script>
+    <script src="./trends.js?v=20261229a"></script>
   </body>
 </html>

@@ -1938,6 +1938,9 @@
       btn.classList.toggle('active', btn.dataset.tab === tabName);
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (tabName === 'trends' && typeof window.loadLucidTrends === 'function') {
+      window.loadLucidTrends({ isDemo: state.demo, unit: state.prefs.unit });
+    }
   }
 
   function bindEvents() {
@@ -1980,6 +1983,9 @@
         state.prefs.unit = btn.dataset.unit;
         savePrefs();
         renderAll();
+        if (typeof window.rerenderLucidTrends === 'function') {
+          window.rerenderLucidTrends({ unit: state.prefs.unit });
+        }
       });
     });
 
