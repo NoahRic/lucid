@@ -312,6 +312,7 @@ struct GravityHomeWidgetView: View {
 
                         dynamicStatusLine(vehicle: v)
                             .padding(.top, 1)
+                            .invalidatableContent()
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -409,6 +410,7 @@ struct GravityHomeWidgetView: View {
                 )
 
                 dynamicStatusLine(vehicle: v)
+                    .invalidatableContent()
 
                 // Secondary closure telemetry pills (phantom-filtered)
                 HStack(spacing: 8) {
@@ -514,6 +516,7 @@ struct GravityHomeWidgetView: View {
                         .font(.system(size: 9, weight: .medium))
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
+                        .invalidatableContent()
                 }
             }
             .foregroundStyle(LucidTheme.inkSecondary)
@@ -525,9 +528,9 @@ struct GravityHomeWidgetView: View {
                 RoundedRectangle(cornerRadius: 7, style: .continuous)
                     .stroke(LucidTheme.borderHairline, lineWidth: 0.75)
             )
-            .invalidatableContent()
+            .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(.plain)
     }
 
     @ViewBuilder
@@ -646,50 +649,42 @@ struct GravityHomeWidgetView: View {
         }()
 
         return HStack(spacing: 8) {
-            widgetActionButton(
+            widgetActionToggle(
                 intent: ToggleLockIntent(),
                 symbol: lockPending ? "ellipsis" : (locked ? "lock.fill" : "lock.open.fill"),
                 label: lockPending ? (pending == "unlock" ? "Unlocking…" : "Locking…") : (locked ? "Unlock" : "Lock"),
                 isActive: !locked || lockPending,
-                tint: LucidTheme.goldBright,
-                softFill: LucidTheme.goldSoft,
-                border: LucidTheme.goldBorder
+                tint: LucidTheme.goldBright
             )
 
-            widgetActionButton(
+            widgetActionToggle(
                 intent: ToggleClimateIntent(),
                 symbol: climatePending ? "ellipsis" : (climateOn ? "fan.fill" : "fan"),
                 label: climateLabel,
                 isActive: climateOn || climatePending,
-                tint: LucidTheme.climateTint(for: dir),
-                softFill: LucidTheme.climateSoftFill(for: dir),
-                border: LucidTheme.climateBorderColor(for: dir)
+                tint: LucidTheme.climateTint(for: dir)
             )
 
-            widgetActionButton(
+            widgetActionToggle(
                 intent: ToggleKeylessDriveIntent(),
                 symbol: keylessPending ? "ellipsis" : "key.fill",
                 label: keylessPending ? (pending == "keyless_driving_off" ? "Stopping…" : "Starting…") : "Keyless",
                 countdownDeadline: keylessPending ? nil : keylessDeadline,
                 isActive: keylessOn || keylessPending,
-                tint: LucidTheme.goldBright,
-                softFill: LucidTheme.goldSoft,
-                border: LucidTheme.goldBorder
+                tint: LucidTheme.goldBright
             )
         }
     }
 
-    private func widgetActionButton<I: AppIntent>(
+    private func widgetActionToggle<I: AppIntent>(
         intent: I,
         symbol: String,
         label: String,
         countdownDeadline: Date? = nil,
         isActive: Bool,
-        tint: Color,
-        softFill: Color,
-        border: Color
+        tint: Color
     ) -> some View {
-        Button(intent: intent) {
+        Toggle(isOn: isActive, intent: intent) {
             HStack(spacing: 4) {
                 Image(systemName: symbol)
                     .font(.system(size: 12.5, weight: .semibold))
@@ -706,17 +701,12 @@ struct GravityHomeWidgetView: View {
                         .minimumScaleFactor(0.75)
                 }
             }
-            .foregroundStyle(isActive ? tint : LucidTheme.inkPrimary)
             .frame(maxWidth: .infinity)
-            .frame(height: 34)
-            .background(isActive ? softFill : LucidTheme.surfaceSubtle)
-            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .stroke(isActive ? border : LucidTheme.borderHairline, lineWidth: 1)
-            )
-            .invalidatableContent()
+            .frame(height: 22)
         }
-        .buttonStyle(.borderless)
+        .toggleStyle(.button)
+        .buttonBorderShape(.roundedRectangle(radius: 11))
+        .controlSize(.small)
+        .tint(tint)
     }
 }
