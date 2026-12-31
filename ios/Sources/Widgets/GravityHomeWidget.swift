@@ -707,6 +707,6 @@ struct GravityHomeWidgetView: View {
         .toggleStyle(.button)
         .buttonBorderShape(.roundedRectangle(radius: 11))
         .controlSize(.small)
-        .tint(tint)
+        .tint(isActive ? tint : LucidTheme.inkPrimary)
     }
 }
