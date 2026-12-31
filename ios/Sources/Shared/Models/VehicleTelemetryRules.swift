@@ -366,16 +366,30 @@ public enum VehicleTelemetryRules {
         }
 
         let asleep = isIdleSleepPowerState(vehicle.system.powerState)
+        let deepSleep = isDeepSleepPowerState(vehicle.system.powerState)
         let sentinel = vehicle.bmsSentinel == true
         let pluggedIn = isCablePluggedIn(vehicle)
         let inWakeSettleWindow = lastWakeDate.map { now.timeIntervalSince($0) >= 0 && now.timeIntervalSince($0) < 15.0 } ?? false
 
-        let chargePortReliable = (!asleep && !sentinel && !inWakeSettleWindow) || pluggedIn
-        let cargoReliable = !asleep && !sentinel
+        let isUnknownClosure: (String?) -> Bool = { raw in
+            let s = (raw ?? "").uppercased().trimmingCharacters(in: .whitespacesAndNewlines)
+            return s.isEmpty || s == "0" || s.contains("UNKNOWN")
+        }
 
-        let chargePort = chargePortReliable ? rawPort : (previousTrusted?.chargePort ?? "CLOSED")
-        let frontCargo = cargoReliable ? rawFrunk : (previousTrusted?.frontCargo ?? "CLOSED")
-        let rearCargo = cargoReliable ? rawTrunk : (previousTrusted?.rearCargo ?? "CLOSED")
+        // Charge port reports phantom OPEN in SLEEP, MONITOR (11), 12/13, bmsSentinel, and 15s post-wake while unplugged.
+        // Frunk/trunk report real CLOSED -> AJAR -> OPEN transitions in MONITOR, so only suppress them in deep sleep or sentinel.
+        let chargePortReliable = (!asleep && !sentinel && !inWakeSettleWindow) || pluggedIn
+        let cargoReliable = !deepSleep && !sentinel
+
+        let chargePort = (chargePortReliable && !isUnknownClosure(vehicle.body.chargePort))
+            ? rawPort
+            : (previousTrusted?.chargePort ?? "CLOSED")
+        let frontCargo = (cargoReliable && !isUnknownClosure(vehicle.body.frontCargo))
+            ? rawFrunk
+            : (previousTrusted?.frontCargo ?? "CLOSED")
+        let rearCargo = (cargoReliable && !isUnknownClosure(vehicle.body.rearCargo))
+            ? rawTrunk
+            : (previousTrusted?.rearCargo ?? "CLOSED")
 
         if (!chargePortReliable && isOpenClosure(rawPort) && !isOpenClosure(chargePort))
             || (!cargoReliable && (isOpenClosure(rawFrunk) || isOpenClosure(rawTrunk))) {
@@ -412,17 +426,17 @@ public enum VehicleTelemetryRules {
             cargoReliable: false
         )
         var changed = false
-        if chargePortReliable, let p = vehicle.body.chargePort, nextCache.chargePort != p {
+        if chargePortReliable, let p = vehicle.body.chargePort, !isUnknownClosure(p), nextCache.chargePort != p {
             nextCache.chargePort = p
             nextCache.chargePortReliable = true
             changed = true
         }
-        if cargoReliable, let f = vehicle.body.frontCargo, nextCache.frontCargo != f {
+        if cargoReliable, let f = vehicle.body.frontCargo, !isUnknownClosure(f), nextCache.frontCargo != f {
             nextCache.frontCargo = f
             nextCache.cargoReliable = true
             changed = true
         }
-        if cargoReliable, let r = vehicle.body.rearCargo, nextCache.rearCargo != r {
+        if cargoReliable, let r = vehicle.body.rearCargo, !isUnknownClosure(r), nextCache.rearCargo != r {
             nextCache.rearCargo = r
             nextCache.cargoReliable = true
             changed = true

@@ -3,6 +3,7 @@ import AVFAudio
 import Foundation
 import Observation
 import SwiftUI
+import UIKit
 import WidgetKit
 
 public enum AppTab: String, CaseIterable, Identifiable {
@@ -65,6 +66,7 @@ public final class AppViewModel {
     private var tempCommitTask: Task<Void, Never>?
     private var toastDismissTask: Task<Void, Never>?
     private var autoRefreshTask: Task<Void, Never>?
+    private var commandQueueTail: Task<Void, Never>?
 
     public init(store: SharedStore = .shared) {
         self.store = store
@@ -383,9 +385,30 @@ public final class AppViewModel {
         params: [String: AnySendableValue] = [:],
         toastLabel: String
     ) async {
-        guard let v = currentVehicle else { return }
+        guard currentVehicle != nil else { return }
         busyCommands.insert(command)
-        defer { busyCommands.remove(command) }
+
+        // Serialize commands so rapid multi-button taps while asleep share one wake
+        // and never blast overlapping WakeupVehicle/RPC calls into a waking TCU.
+        let previousTask = commandQueueTail
+        let workTask = Task { @MainActor [weak self] in
+            if let previousTask {
+                await previousTask.value
+            }
+            guard let self else { return }
+            await self.executeSerializedCommand(command, params: params, toastLabel: toastLabel)
+        }
+        commandQueueTail = workTask
+        await workTask.value
+        busyCommands.remove(command)
+    }
+
+    private func executeSerializedCommand(
+        _ command: String,
+        params: [String: AnySendableValue],
+        toastLabel: String
+    ) async {
+        guard let v = currentVehicle else { return }
 
         if isDemoMode {
             let mutated = VehicleTelemetryRules.applyingOptimisticCommand(command, params: params, to: v)
@@ -400,6 +423,21 @@ public final class AppViewModel {
         guard let session = store.loadSession() else {
             showToast("Not signed in", kind: .error)
             return
+        }
+
+        // Keep the wake + RPC + verify alive for up to ~30s if the phone locks right after tapping.
+        var bgTaskID: UIBackgroundTaskIdentifier = .invalid
+        bgTaskID = UIApplication.shared.beginBackgroundTask(withName: "lucid-cmd-\(command)") {
+            if bgTaskID != .invalid {
+                UIApplication.shared.endBackgroundTask(bgTaskID)
+                bgTaskID = .invalid
+            }
+        }
+        defer {
+            if bgTaskID != .invalid {
+                UIApplication.shared.endBackgroundTask(bgTaskID)
+                bgTaskID = .invalid
+            }
         }
 
         // Skip WakeupVehicle when the car is already awake & telemetry is fresh
@@ -427,7 +465,16 @@ public final class AppViewModel {
             if let nextSession = resp.session {
                 store.saveSession(nextSession)
             }
-            let mutated = VehicleTelemetryRules.applyingOptimisticCommand(command, params: params, to: v)
+            // Apply optimistic mutation to the LATEST vehicle snapshot so queued commands don't clobber each other,
+            // and mark the vehicle awake + fresh so the next queued command immediately reuses the wake.
+            let latest = currentVehicle ?? v
+            var mutated = VehicleTelemetryRules.applyingOptimisticCommand(command, params: params, to: latest)
+            if autoWake || command == "wakeup" {
+                if VehicleTelemetryRules.isDeepSleepPowerState(mutated.system.powerState) {
+                    mutated.system.powerState = "POWER_STATE_MONITOR"
+                }
+                mutated.system.lastUpdatedMs = Date().timeIntervalSince1970 * 1000.0
+            }
             vehicles[min(selectedVehicleIndex, vehicles.count - 1)] = mutated
             store.saveVehicles(vehicles)
             if command == "keyless_driving_on" {

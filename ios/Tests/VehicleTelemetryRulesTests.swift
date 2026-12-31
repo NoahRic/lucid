@@ -401,4 +401,35 @@ final class VehicleTelemetryRulesTests: XCTestCase {
         XCTAssertEqual(off.hvac.power, "HVAC_OFF")
         XCTAssertEqual(off.hvac.preconditionStatus, "NOT_ACTIVE_PRECONDITION")
     }
+
+    func testMonitorAllowsRealFrunkAndTrunkOpensWhileFilteringChargePort() {
+        let now = Date()
+        var v = LucidVehicle.demo(.normal)
+        v.system.powerState = "POWER_STATE_MONITOR"
+        v.charging.state = "NOT_CONNECTED"
+        v.charging.cableLock = "UNLOCKED"
+        v.body.chargePort = "OPEN"
+        v.body.frontCargo = "OPEN"
+        v.body.rearCargo = "AJAR"
+
+        let (res, _) = VehicleTelemetryRules.resolveTrustedClosures(
+            for: v,
+            previousTrusted: nil,
+            lastWakeDate: now.addingTimeInterval(-5),
+            now: now
+        )
+        XCTAssertFalse(res.isChargePortOpen, "Unplugged MONITOR charge port must stay filtered")
+        XCTAssertTrue(res.isFrunkOpen, "Real frunk OPEN in MONITOR must pass through even during wake settle")
+        XCTAssertTrue(res.isTrunkOpen, "Real trunk AJAR in MONITOR must pass through even during wake settle")
+
+        // UNKNOWN_CLOSURE_STATE in MONITOR falls back to prior trusted state instead of overwriting it
+        v.body.frontCargo = "UNKNOWN_CLOSURE_STATE"
+        let (unknownRes, _) = VehicleTelemetryRules.resolveTrustedClosures(
+            for: v,
+            previousTrusted: res,
+            lastWakeDate: now.addingTimeInterval(-5),
+            now: now
+        )
+        XCTAssertTrue(unknownRes.isFrunkOpen)
+    }
 }

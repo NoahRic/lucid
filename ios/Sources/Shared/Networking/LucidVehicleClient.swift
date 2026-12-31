@@ -294,9 +294,11 @@ public struct DirectLucidGRPCClient: LucidVehicleClientProtocol {
                             )
                         }
 
-                        // Poll GetVehicleState every 2s (up to 10 attempts / ~20s) until Gravity is awake
+                        // Poll GetVehicleState every 2s (up to 12 attempts / ~24s) until Gravity is awake.
+                        // If still asleep with zero telemetry change at attempt 5 (~10s), send one retry WakeupVehicle
+                        // to recover from dropped cellular SMS wake packets.
                         var confirmedAwake = false
-                        for attempt in 1...10 {
+                        for attempt in 1...12 {
                             try? await Task.sleep(for: .seconds(2))
                             var pollReq = Mobilegateway_Protos_GetVehicleStateRequest()
                             pollReq.vehicleID = vehicleId
@@ -322,6 +324,27 @@ public struct DirectLucidGRPCClient: LucidVehicleClientProtocol {
                                     break
                                 }
                             }
+                            if attempt == 5 {
+                                let retryWakeStart = Date()
+                                SharedStore.shared.lastWakeDate = Date()
+                                do {
+                                    _ = try await vehicleClient.wakeupVehicle(wakeReq, metadata: metadata)
+                                    LucidDiagnosticsLog.shared.record(
+                                        category: "wake",
+                                        event: "WakeupVehicle_retry",
+                                        durationMs: Self.elapsedMs(since: retryWakeStart),
+                                        details: ["command": command, "attempt": "2"]
+                                    )
+                                } catch {
+                                    LucidDiagnosticsLog.shared.record(
+                                        category: "wake",
+                                        event: "WakeupVehicle_retry",
+                                        status: "error",
+                                        durationMs: Self.elapsedMs(since: retryWakeStart),
+                                        details: ["command": command, "error": error.localizedDescription]
+                                    )
+                                }
+                            }
                         }
 
                         if confirmedAwake {
@@ -333,6 +356,10 @@ public struct DirectLucidGRPCClient: LucidVehicleClientProtocol {
                                 event: "poll_timeout",
                                 status: "timeout",
                                 details: ["command": command]
+                            )
+                            throw LucidClientError.rpcError(
+                                code: "DEADLINE_EXCEEDED",
+                                message: "Gravity didn't wake up — weak cell signal or asleep. Tap to retry."
                             )
                         }
                     }
