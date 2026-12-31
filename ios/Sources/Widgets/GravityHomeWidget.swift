@@ -648,13 +648,22 @@ struct GravityHomeWidgetView: View {
             }
         }()
 
+        let climateToggleTint: Color = {
+            switch dir {
+            case .heating: return Color(red: 0.84, green: 0.35, blue: 0.08)
+            case .cooling: return Color(red: 0.01, green: 0.52, blue: 0.78)
+            case .on: return Color(red: 0.60, green: 0.45, blue: 0.20)
+            }
+        }()
+        let goldToggleTint = Color(red: 0.60, green: 0.45, blue: 0.20)
+
         return HStack(spacing: 8) {
             widgetActionToggle(
                 intent: ToggleLockIntent(),
                 symbol: lockPending ? "ellipsis" : (locked ? "lock.fill" : "lock.open.fill"),
                 label: lockPending ? (pending == "unlock" ? "Unlocking…" : "Locking…") : (locked ? "Unlock" : "Lock"),
                 isActive: !locked || lockPending,
-                tint: LucidTheme.goldBright
+                tint: goldToggleTint
             )
 
             widgetActionToggle(
@@ -662,7 +671,7 @@ struct GravityHomeWidgetView: View {
                 symbol: climatePending ? "ellipsis" : (climateOn ? "fan.fill" : "fan"),
                 label: climateLabel,
                 isActive: climateOn || climatePending,
-                tint: LucidTheme.climateTint(for: dir)
+                tint: climateToggleTint
             )
 
             widgetActionToggle(
@@ -671,7 +680,7 @@ struct GravityHomeWidgetView: View {
                 label: keylessPending ? (pending == "keyless_driving_off" ? "Stopping…" : "Starting…") : "Keyless",
                 countdownDeadline: keylessPending ? nil : keylessDeadline,
                 isActive: keylessOn || keylessPending,
-                tint: LucidTheme.goldBright
+                tint: goldToggleTint
             )
         }
     }
@@ -701,12 +710,13 @@ struct GravityHomeWidgetView: View {
                         .minimumScaleFactor(0.75)
                 }
             }
+            .foregroundStyle(isActive ? Color.white : LucidTheme.inkPrimary)
             .frame(maxWidth: .infinity)
             .frame(height: 22)
         }
         .toggleStyle(.button)
         .buttonBorderShape(.roundedRectangle(radius: 11))
         .controlSize(.small)
-        .tint(isActive ? tint : LucidTheme.inkPrimary)
+        .tint(tint)
     }
 }
