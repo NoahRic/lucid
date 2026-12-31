@@ -384,4 +384,21 @@ final class VehicleTelemetryRulesTests: XCTestCase {
             VehicleTelemetryRules.shouldWakeOnOpen(for: v, wakeOnOpenPref: true, lastWakeDate: nil, now: now)
         )
     }
+
+    func testOptimisticClimateOffClearsPreconditionStatus() {
+        var v = LucidVehicle.demo(.normal)
+        v.hvac.power = "HVAC_PRECONDITION"
+        v.hvac.preconditionStatus = "STILL_ACTIVE"
+        v.hvac.keepClimateStatus = "KEEP_CLIMATE_STATUS_ENABLED"
+        v.hvac.maxAcStatus = "MAX_AC_STATE_ON"
+        v.hvac.defrost = "DEFROST_ON"
+        XCTAssertTrue(VehicleTelemetryRules.isClimateActive(v))
+        XCTAssertTrue(VehicleTelemetryRules.isRemoteClimateActive(v))
+
+        let off = VehicleTelemetryRules.applyingOptimisticCommand("climate_off", to: v)
+        XCTAssertFalse(VehicleTelemetryRules.isClimateActive(off))
+        XCTAssertFalse(VehicleTelemetryRules.isRemoteClimateActive(off))
+        XCTAssertEqual(off.hvac.power, "HVAC_OFF")
+        XCTAssertEqual(off.hvac.preconditionStatus, "NOT_ACTIVE_PRECONDITION")
+    }
 }

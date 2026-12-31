@@ -684,16 +684,24 @@ public enum VehicleTelemetryRules {
         case "charge_port_close": v.body.chargePort = "CLOSED"
         case "climate_on":
             v.hvac.power = "HVAC_PRECONDITION"
+            v.hvac.preconditionStatus = "STILL_ACTIVE"
+            v.hvac.keepClimateStatus = "KEEP_CLIMATE_STATUS_INACTIVE"
             if case let .double(c) = params["tempC"] {
                 v.hvac.setTemp = LucidTemp.fromCelsius(c)
             }
         case "climate_keep":
             v.hvac.power = "HVAC_KEEP_TEMP"
+            v.hvac.keepClimateStatus = "KEEP_CLIMATE_STATUS_ENABLED"
+            v.hvac.preconditionStatus = "NOT_ACTIVE_PRECONDITION"
             if case let .double(c) = params["tempC"] {
                 v.hvac.setTemp = LucidTemp.fromCelsius(c)
             }
         case "climate_off":
             v.hvac.power = "HVAC_OFF"
+            v.hvac.preconditionStatus = "NOT_ACTIVE_PRECONDITION"
+            v.hvac.keepClimateStatus = "KEEP_CLIMATE_STATUS_INACTIVE"
+            v.hvac.maxAcStatus = "MAX_AC_STATE_OFF"
+            v.hvac.defrost = "DEFROST_OFF"
         case "defrost_on": v.hvac.defrost = "DEFROST_ON"
         case "defrost_off": v.hvac.defrost = "DEFROST_OFF"
         case "max_ac_on": v.hvac.maxAcStatus = "MAX_AC_STATE_ON"
