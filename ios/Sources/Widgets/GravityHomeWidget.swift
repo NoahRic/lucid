@@ -583,12 +583,12 @@ struct GravityHomeWidgetView: View {
                     if dir == .on {
                         parts.append("Climate On")
                         if inShort != "--" && outShort != "--" {
-                            parts.append("\(inShort) in / \(outShort) out")
+                            parts.append("Cabin \(inShort) / Outside \(outShort)")
                         }
                     } else {
                         let prog = inShort != "--" ? "\(inShort)→\(targetShort)" : targetShort
                         parts.append("\(dir.displayWord) \(prog)")
-                        if outShort != "--" { parts.append("\(outShort) out") }
+                        if outShort != "--" { parts.append("Outside \(outShort)") }
                     }
                     return parts.joined(separator: " · ")
                 }()
@@ -608,8 +608,8 @@ struct GravityHomeWidgetView: View {
                     .font(.system(size: 9.5, weight: .semibold))
                     .contentTransition(.symbolEffect(.replace))
                 let temps = [
-                    inShort != "--" ? "\(inShort) in" : nil,
-                    outShort != "--" ? "\(outShort) out" : nil,
+                    inShort != "--" ? "Cabin \(inShort)" : nil,
+                    outShort != "--" ? "Outside \(outShort)" : nil,
                 ].compactMap { $0 }.joined(separator: " / ")
                 let text = [locked ? "Locked" : "Unlocked", temps.isEmpty ? nil : temps]
                     .compactMap { $0 }

@@ -146,10 +146,11 @@ struct GravityLiveActivity: Widget {
                                                 .lineLimit(1)
                                         }
                                         Spacer(minLength: 4)
-                                        Text("Out \(context.state.exteriorTempLabel)")
+                                        Text("Outside \(context.state.exteriorTempLabel)")
                                             .font(.caption)
                                             .foregroundStyle(.secondary)
                                             .lineLimit(1)
+                                            .minimumScaleFactor(0.85)
                                     }
                                     SocProgressBar(
                                         socPercent: context.state.socPercent,
