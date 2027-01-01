@@ -432,4 +432,32 @@ final class VehicleTelemetryRulesTests: XCTestCase {
         )
         XCTAssertTrue(unknownRes.isFrunkOpen)
     }
+
+    func testHaloSecureAlarmModeParsingAndOptimisticMutations() {
+        var v = LucidVehicle.demo(.normal)
+        v.sentry.isActive = false
+        v.sentry.enablement = "ENABLEMENT_STATE_IDLE"
+        XCTAssertFalse(VehicleTelemetryRules.isSentrySupported(v), "IDLE sentryState on Gravity must not surface dead Sentry toggles")
+
+        v.system.alarmMode = "ALARM_ON"
+        v.system.alarmStatus = "ALARM_ARMED"
+        XCTAssertEqual(VehicleTelemetryRules.haloSecureMode(v), .soundAndNotification)
+        XCTAssertTrue(VehicleTelemetryRules.isHaloSecureEnabled(v))
+        XCTAssertTrue(VehicleTelemetryRules.isHaloSecureArmed(v))
+        XCTAssertEqual(VehicleTelemetryRules.haloSecureSummaryLabel(v), "Halo Armed")
+
+        let silent = VehicleTelemetryRules.applyingOptimisticCommand("alarm_silent", to: v)
+        XCTAssertEqual(VehicleTelemetryRules.haloSecureMode(silent), .notificationOnly)
+        XCTAssertEqual(VehicleTelemetryRules.haloSecureSummaryLabel(silent), "Halo Armed (Silent)")
+
+        let off = VehicleTelemetryRules.applyingOptimisticCommand("alarm_off", to: v)
+        XCTAssertEqual(VehicleTelemetryRules.haloSecureMode(off), .off)
+        XCTAssertFalse(VehicleTelemetryRules.isHaloSecureEnabled(off))
+        XCTAssertFalse(VehicleTelemetryRules.isHaloSecureArmed(off))
+        XCTAssertEqual(VehicleTelemetryRules.haloSecureSummaryLabel(off), "Halo Off")
+
+        let backOn = VehicleTelemetryRules.applyingOptimisticCommand("alarm_on", to: off)
+        XCTAssertEqual(VehicleTelemetryRules.haloSecureMode(backOn), .soundAndNotification)
+        XCTAssertEqual(VehicleTelemetryRules.haloSecureSummaryLabel(backOn), "Halo On")
+    }
 }

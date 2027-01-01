@@ -168,73 +168,168 @@ struct ControlsView: View {
         .lucidCard()
     }
 
-    // MARK: Security & Halo / Sentry
+    // MARK: Halo Secure (Anti-Theft Protection)
 
     private func securityAndSentryCard(vehicle v: LucidVehicle) -> some View {
+        let haloMode = VehicleTelemetryRules.haloSecureMode(v)
+        let haloEnabled = haloMode != .off
+        let haloArmed = VehicleTelemetryRules.isHaloSecureArmed(v)
+        let haloBusy = viewModel.busyCommands.contains("alarm_on")
+            || viewModel.busyCommands.contains("alarm_silent")
+            || viewModel.busyCommands.contains("alarm_off")
+        let showCameraSentry = VehicleTelemetryRules.isSentrySupported(v)
         let sentryOn = v.sentry.isActive == true
             || VehicleTelemetryRules.isEnumOn(v.sentry.enablement)
             || v.sentry.enablement == "1"
         let deterrenceOn = VehicleTelemetryRules.isEnumOn(v.sentry.enhancedDeterrence)
             || v.sentry.enhancedDeterrence == "1"
 
+        let chipText: String = {
+            guard haloEnabled else { return "Off" }
+            if haloArmed { return haloMode == .notificationOnly ? "Armed · Silent" : "Armed" }
+            return haloMode == .notificationOnly ? "Silent" : "On"
+        }()
+
         return VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("Security & Halo")
+                Text("Halo Secure")
                     .font(.headline)
                     .foregroundStyle(LucidTheme.inkPrimary)
                 Spacer()
-                StatusChip(
-                    text: v.sentry.isActive == true ? "Active" : (sentryOn ? "Standby" : "Off"),
-                    symbol: "shield.lefthalf.filled",
-                    tint: v.sentry.isActive == true ? LucidTheme.sage : LucidTheme.inkSecondary,
-                    background: v.sentry.isActive == true ? LucidTheme.sageSoft : LucidTheme.surfaceSubtle
-                )
+                if haloBusy {
+                    ProgressView()
+                        .scaleEffect(0.75)
+                } else {
+                    StatusChip(
+                        text: chipText,
+                        symbol: haloEnabled ? "shield.lefthalf.filled" : "shield.slash",
+                        tint: haloArmed && haloEnabled ? LucidTheme.sage : (haloEnabled ? LucidTheme.goldBright : LucidTheme.inkSecondary),
+                        background: haloArmed && haloEnabled ? LucidTheme.sageSoft : (haloEnabled ? LucidTheme.goldSoft : LucidTheme.surfaceSubtle)
+                    )
+                }
             }
 
             Toggle(isOn: Binding(
-                get: { sentryOn },
+                get: { haloEnabled },
                 set: { next in
                     Task {
                         await viewModel.sendCommand(
-                            next ? "sentry_on" : "sentry_off",
-                            toastLabel: next ? "Halo / Sentry enabled" : "Halo / Sentry disabled"
+                            next ? "alarm_on" : "alarm_off",
+                            toastLabel: next ? "Halo Secure enabled" : "Halo Secure disabled"
                         )
                     }
                 }
             )) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Halo / Sentry Mode")
+                    Text("Anti-Theft Protection")
                         .font(.subheadline.weight(.semibold))
-                    Text("USB: \(VehicleTelemetryRules.formatEnumLabel(v.sentry.usbDriveStatus))")
+                    Text("Shock, tilt & cabin intrusion alerts when parked and locked.")
                         .font(.caption)
                         .foregroundStyle(LucidTheme.inkSecondary)
                 }
             }
+            .disabled(haloBusy)
 
-            Divider()
+            if haloEnabled {
+                Divider()
 
-            Toggle(isOn: Binding(
-                get: { deterrenceOn },
-                set: { next in
-                    Task {
-                        await viewModel.sendCommand(
-                            next ? "sentry_deterrence_on" : "sentry_deterrence_off",
-                            toastLabel: next ? "Enhanced Deterrence enabled" : "Enhanced Deterrence disabled"
-                        )
+                VStack(spacing: 10) {
+                    haloModeRow(
+                        title: "Sound & Mobile Notification",
+                        selected: haloMode == .soundAndNotification,
+                        disabled: haloBusy
+                    ) {
+                        Task {
+                            await viewModel.sendCommand(
+                                "alarm_on",
+                                toastLabel: "Halo Secure: Sound & Notification"
+                            )
+                        }
+                    }
+
+                    haloModeRow(
+                        title: "Mobile Notification Only",
+                        selected: haloMode == .notificationOnly,
+                        disabled: haloBusy
+                    ) {
+                        Task {
+                            await viewModel.sendCommand(
+                                "alarm_silent",
+                                toastLabel: "Halo Secure: Notification Only"
+                            )
+                        }
                     }
                 }
-            )) {
-                Text("Enhanced Deterrence")
-                    .font(.subheadline.weight(.semibold))
             }
 
-            if let reasons = v.sentry.inactiveReasons, !reasons.isEmpty {
-                Text("Inactive reasons: \(reasons.joined(separator: ", "))")
-                    .font(.caption)
-                    .foregroundStyle(LucidTheme.amber)
+            if showCameraSentry {
+                Divider()
+
+                Toggle(isOn: Binding(
+                    get: { sentryOn },
+                    set: { next in
+                        Task {
+                            await viewModel.sendCommand(
+                                next ? "sentry_on" : "sentry_off",
+                                toastLabel: next ? "Sentry recording enabled" : "Sentry recording disabled"
+                            )
+                        }
+                    }
+                )) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Camera Sentry Recording")
+                            .font(.subheadline.weight(.semibold))
+                        Text("USB: \(VehicleTelemetryRules.formatEnumLabel(v.sentry.usbDriveStatus))")
+                            .font(.caption)
+                            .foregroundStyle(LucidTheme.inkSecondary)
+                    }
+                }
+
+                Toggle(isOn: Binding(
+                    get: { deterrenceOn },
+                    set: { next in
+                        Task {
+                            await viewModel.sendCommand(
+                                next ? "sentry_deterrence_on" : "sentry_deterrence_off",
+                                toastLabel: next ? "Enhanced Deterrence enabled" : "Enhanced Deterrence disabled"
+                            )
+                        }
+                    }
+                )) {
+                    Text("Enhanced Deterrence")
+                        .font(.subheadline.weight(.semibold))
+                }
+
+                if let reasons = v.sentry.inactiveReasons, !reasons.isEmpty {
+                    Text("Inactive reasons: \(reasons.joined(separator: ", "))")
+                        .font(.caption)
+                        .foregroundStyle(LucidTheme.amber)
+                }
             }
         }
         .lucidCard()
+    }
+
+    private func haloModeRow(
+        title: String,
+        selected: Bool,
+        disabled: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack {
+                Text(title)
+                    .font(.subheadline)
+                    .foregroundStyle(LucidTheme.inkPrimary)
+                Spacer()
+                Image(systemName: selected ? "largecircle.fill.circle" : "circle")
+                    .font(.body)
+                    .foregroundStyle(selected ? LucidTheme.goldBright : LucidTheme.inkMuted)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled || selected)
     }
 
     // MARK: GPS & Send to Gravity Nav

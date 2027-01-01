@@ -578,8 +578,7 @@ struct OverviewView: View {
 
         let controlsSummary: String = {
             let ride = VehicleTelemetryRules.formatEnumLabel(v.body.rideHeight)
-            let sentryOn = v.sentry.isActive == true || VehicleTelemetryRules.isEnumOn(v.sentry.enablement) || v.sentry.enablement == "1"
-            let halo = v.sentry.isActive == true ? "Halo Active" : (sentryOn ? "Halo Standby" : "Halo Off")
+            let halo = VehicleTelemetryRules.haloSecureSummaryLabel(v)
             return "\(ride) · \(halo)"
         }()
 

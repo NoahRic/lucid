@@ -234,6 +234,60 @@ public enum VehicleTelemetryRules {
         return s == "2" || (s.contains("LOCKED") && !s.contains("UNLOCKED"))
     }
 
+    // MARK: Halo Secure (Shock / Tilt / Intrusion Anti-Theft Alarm)
+
+    public enum HaloSecureMode: String, Equatable, Sendable {
+        case off
+        case soundAndNotification
+        case notificationOnly
+    }
+
+    public static func haloSecureMode(_ vehicle: LucidVehicle) -> HaloSecureMode {
+        let mode = (vehicle.system.alarmMode ?? "").uppercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        if mode == "2" || mode == "ALARM_ON" || mode == "ALARM_MODE_ON" || mode == "ON" {
+            return .soundAndNotification
+        }
+        if mode == "3" || mode == "ALARM_SILENT" || mode == "ALARM_MODE_SILENT" || mode == "SILENT" {
+            return .notificationOnly
+        }
+        if mode == "1" || mode == "ALARM_OFF" || mode == "ALARM_MODE_OFF" || mode == "OFF" {
+            return .off
+        }
+        return isHaloSecureArmed(vehicle) ? .soundAndNotification : .off
+    }
+
+    public static func isHaloSecureEnabled(_ vehicle: LucidVehicle) -> Bool {
+        haloSecureMode(vehicle) != .off
+    }
+
+    public static func isHaloSecureArmed(_ vehicle: LucidVehicle) -> Bool {
+        let st = (vehicle.system.alarmStatus ?? "").uppercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        return st == "2" || st == "ARMED" || st == "ALARM_ARMED" || st == "ALARM_STATUS_ARMED"
+            || st.contains("PRE_ALARM") || st.contains("TILT") || st.contains("SHOCK") || st.contains("INTRUSION")
+    }
+
+    public static func haloSecureSummaryLabel(_ vehicle: LucidVehicle) -> String {
+        switch haloSecureMode(vehicle) {
+        case .off:
+            return "Halo Off"
+        case .notificationOnly:
+            return isHaloSecureArmed(vehicle) ? "Halo Armed (Silent)" : "Halo Silent"
+        case .soundAndNotification:
+            return isHaloSecureArmed(vehicle) ? "Halo Armed" : "Halo On"
+        }
+    }
+
+    /// True only if the vehicle actually populates camera Sentry telemetry (non-IDLE).
+    /// On Gravity, `sentryState` reports `ENABLEMENT_STATE_IDLE` / `SENTRY_STATE_IDLE` across all fields.
+    public static func isSentrySupported(_ vehicle: LucidVehicle) -> Bool {
+        if vehicle.sentry.isActive == true { return true }
+        let en = (vehicle.sentry.enablement ?? "").uppercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        if en.isEmpty || en == "0" || en == "3" || en.contains("UNKNOWN") || en.contains("IDLE") {
+            return false
+        }
+        return true
+    }
+
     public static func isKeylessActive(_ vehicle: LucidVehicle) -> Bool {
         let raw = vehicle.system.keylessDriving
         return isEnumOn(raw) || raw == "1"
@@ -754,6 +808,13 @@ public enum VehicleTelemetryRules {
             if case let .string(level) = params["level"] {
                 v.body.rideHeight = "RIDE_HEIGHT_STATUS_\(level.uppercased())"
             }
+        case "alarm_on":
+            v.system.alarmMode = "ALARM_ON"
+        case "alarm_silent":
+            v.system.alarmMode = "ALARM_SILENT"
+        case "alarm_off":
+            v.system.alarmMode = "ALARM_OFF"
+            v.system.alarmStatus = "ALARM_DISARMED"
         case "sentry_on":
             v.sentry.isActive = true
             v.sentry.enablement = "SENTRY_STATE_ENABLED"

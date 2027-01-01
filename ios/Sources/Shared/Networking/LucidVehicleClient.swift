@@ -812,6 +812,16 @@ public struct DirectLucidGRPCClient: LucidVehicleClientProtocol {
             }
             _ = try await vehicleClient.rideHeightControl(req, metadata: metadata)
 
+        case "alarm_on", "alarm_silent", "alarm_off":
+            var req = Mobilegateway_Protos_SecurityAlarmControlRequest()
+            req.vehicleID = vehicleId
+            switch command {
+            case "alarm_on": req.mode = .on
+            case "alarm_silent": req.mode = .silent
+            default: req.mode = .off
+            }
+            _ = try await vehicleClient.securityAlarmControl(req, metadata: metadata)
+
         case "sentry_on", "sentry_off":
             var req = Mobilegateway_Protos_SetSentryModeRequest()
             req.vehicleID = vehicleId
